@@ -1,0 +1,45 @@
+---
+kind: blend
+parent: Gewuerzmischungen
+parents:
+  - Coriandrum sativum
+  - Cuminum cyminum
+  - Elettaria cardamomum
+  - Cinnamomum verum
+  - Syzygium aromaticum
+  - Piper nigrum
+  - Myristica fragrans
+  - Illicium verum
+  - Foeniculum vulgare
+lang: de
+origin: Nordindien
+nutrition_per_100g:
+  calories: 379 kcal
+  protein: 15 g
+  carbohydrate: 45 g
+  fat: 15 g
+  fiber: 26 g
+  salt: 0.1 g
+media:
+  default:
+    author: "Sven Hertel"
+    license: "CC-BY-SA 4.0"
+---
+
+-- Referenzdatensatz nach TaxoLang v0.1.1 (Profil: warenkunde)
+
+== Charakter & Verwendung ==
+~Garam Masala{de} – auch ~Indische Gewürzmischung{syn} oder ~Garam Masale{hi} (wörtlich „wärmende Mischung“) – ist eine klassische nordindische Gewürzmischung ohne Kurkuma (#Herstellung{ganze Gewürze trocken geröstet und frisch gemahlen}).
+Das #Aroma{warm, süßlich-würzig, tief, mild-scharf} prägt Currys, Linsengerichte und Schmorgerichte. Typische #Dosierung{0.5-1%TL pro Gericht}. Die #Haltbarkeit{6%Monate} (frisch gemahlen) setzt eine #Lagerung{dunkel, kühl, luftdicht} voraus. Die eigene Rezeptur liegt unter #Rezept{./Grundrezepte/Garam Masala.cook}.
+
+== Zusammensetzung (Bestandteile) ==
+Die ausgewogene Grundmischung basiert auf &Bestandteil{Coriandrum sativum} (Koriandersamen) und &Bestandteil{Cuminum cyminum} (Kreuzkümmel) als erdig-warme Basis.
+Für die charakteristische, duftende Süße und Tiefe sorgen &Bestandteil{Elettaria cardamomum} (Grüner Kardamom), &Bestandteil{Cinnamomum verum} (Ceylon-Zimt), &Bestandteil{Syzygium aromaticum} (Gewürznelken), &Bestandteil{Illicium verum} (Sternanis) und &Bestandteil{Foeniculum vulgare} (Fenchelsamen).
+Abgerundet wird die Mischung durch die milde Schärfe von &Bestandteil{Piper nigrum} (Schwarzer Pfeffer) sowie frisch geriebene &Bestandteil{Myristica fragrans} (Muskatnuss).
+
+== Küche & Kombinatorik ==
+Es &Harmoniert{Allium sativum} (Knoblauch), &Harmoniert{Zingiber officinale} (Ingwer), &Harmoniert{Curcuma longa} (Kurkuma) und &Harmoniert{Solanum lycopersicum} (Tomaten).
+Im Notfall dient &Ersatz{Currypulver} (ergänzt um je eine Prise Zimt und Kardamom) oder &Ersatz{Ras el Hanout} (ähnlich warm, aber etwas blumiger).
+Eine klare &Konflikt{Anethum graveolens} (Dill) oder &Konflikt{Anthriscus cerefolium} (Kerbel) entsteht bei feinen grünen Kräutern, die von den schweren Röstnoten komplett erschlagen werden. Häufige &Verwechslung{Currypulver} (enthält Kurkuma und wird meist früh mitgebraten).
+
+> Rezepthinweis: Garam Masala erst in den letzten 5 Minuten der Garzeit oder direkt beim Anrichten unterrühren, damit die flüchtigen ätherischen Öle von Kardamom, Zimt und Nelke nicht verkochen.
