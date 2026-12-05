@@ -62,6 +62,7 @@ Die vier Inline-Sigils im Überblick
 | ~ | Trivialname, Synonym oder Basionym | ~Sommereiche{de}, ~Quercus pedunculata{syn} |
 | # | Merkmal, Messwert oder Tag | #Wuchshöhe{20-40%m}, #winterhart |
 | & | Gerichtete ökologische Beziehung | &Mykorrhiza{Boletus edulis}, &Verwechslung{...} |
+
  * Blöcke & Kommentare: == Abschnitt == gliedert längere Texte, -- und [- ... -] dienen als Kommentare, > markiert hervorgehobene Beobachtungen. Basis-Markdown (**fett**, *kursiv*) wird unverändert durchgereicht.
  * Bilder ohne kaputte Pfade: Fotos liegen einfach im selben Ordner wie ihre .taxo-Datei und werden über semantische Suffixe zugeordnet – z. B. Quercus_robur.habitus.jpg oder Quercus_robur.blossom.1.jpg. Urheber, Quellen und Lizenzen stehen transparent im YAML-Header (kein unsicheres EXIF-Auslesen im Kern).
  * Freie Ordnerstruktur: Der Stammbaum entsteht ausschließlich über parent:/parents: – du sortierst deine Ordner so, wie es für deinen Alltag am besten passt.
@@ -72,19 +73,22 @@ Geplante Befehle für v0.1 (strikt schreibfrei nach Unix-Philosophie):
  * taxo check <ordner> [--strict] – Prüft Syntax, Profil-Pflichtfelder, tote @/&-Verweise, Synonyme und Bildmetadaten.
  * taxo tree <ordner> – Zeichnet den taxonomischen Stammbaum als ASCII-Baum im Terminal.
  * taxo new "<Name>" – Generiert ein zum aktiven Profil passendes .taxo-Grundgerüst auf stdout.
-📚 Dokumentation
+
+## 📚 Dokumentation
  * CONSTITUTION.md – Unverrückbare Grundprinzipien des Projekts
  * docs/SPEC.md – Vollständige Spezifikation v0.1.1 (Core-Standard & Biologie-Profil)
  * docs/PLAN.md – Technischer Architektur-Plan (Rust-Core, CLI, PyO3)
  * docs/TASKS.md – Roadmap & Arbeitspakete für v0.1
  * profiles/ – Deklarative .profile.toml-Dateien
  * examples/ – Praxisbeispiele (Quercus_robur.taxo, Haemanthus_albiflos.taxo)
-🤝 Mitmachen & Feedback
+
+## 🤝 Mitmachen & Feedback
 TaxoLang steht noch ganz am Anfang – und genau jetzt ist der beste Zeitpunkt zum Mitdenken!
 Egal ob du Botaniker, Zoologin, Mykologe, Gärtnerin, Archivar oder Rust-/Python-Enthusiast bist:
  * Fehlt dir ein wichtiges Feld, ein Bild-Suffix oder ein biologischer Sonderfall?
  * Hast du Ideen für ein eigenes Profil (z. B. Pilze, Entomologie, Archiv)?
 Öffne gern ein Issue oder starte eine Discussion – jede Perspektive aus der Praxis macht das Format robuster!
-📄 Lizenz
+
+## 📄 Lizenz
 Veröffentlicht unter der MIT-Lizenz
 
