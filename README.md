@@ -54,8 +54,10 @@ Sie wächst im #Biotop{EUNIS:G1.22} mit den Zeigerwerten #Ellenberg{L7 T6 K3 F5 
 Ökologisch bildet sie eine &Mykorrhiza{Boletus edulis} und dient als &Wirtspflanze{Tortrix viridana}. Häufige &Verwechslung{Quercus petraea} (Traubeneiche).
 
 > Bestimmungshinweis: Eicheln sitzen an deutlich sichtbaren Stielen, Blätter sind fast ungestielt mit geöhrtem Grund.
+```
 
-Die vier Inline-Sigils im Überblick
+**Die vier Inline-Sigils im Überblick**
+
 | Sigil | Bedeutung | Beispiel |
 |---|---|---|
 | @ | Verweis auf ein Taxon / Objekt | @Stieleiche{Quercus robur} |
