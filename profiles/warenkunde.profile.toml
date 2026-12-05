@@ -1,0 +1,91 @@
+# TaxoLang Profil: Kulinarische Warenkunde
+# Deckt botanische Gewürze/Kräuter ebenso ab wie Salze, Öle, Essige,
+# Fermente, Würzpasten, Gewürzmischungen und Grundzutaten.
+
+[profile]
+name = "warenkunde"
+version = "0.1.0"
+spec_version = "0.1.1"
+description = "Profil für kulinarische Warenkunde (Gewürze, Kräuter, Öle, Salze, Mischungen & Grundzutaten) inkl. Nährwerten, Sensorik und Kombinatorik."
+file_extension = ".taxo"
+
+[taxonomy]
+hierarchy_field = "parent"
+multi_parent_field = "parents"
+kind_field = "kind"
+allowed_kinds = [
+  "botanical",   # Kräuter, Gewürze, Saaten, Wurzeln, Rinden
+  "mineral",     # Salze, Natron, Backpulver
+  "sweetener",   # Zucker, Honig, Sirupe
+  "ferment",     # Sojasauce, Miso, Fischsauce
+  "condiment",   # Senf, Würzpasten, Tahini, Harissa
+  "blend",       # Gewürzmischungen (Garam Masala, Curry, Ras el Hanout)
+  "oil",         # Pflanzliche & tierische Öle und Fette
+  "vinegar",     # Essige & Säuerungsmittel
+  "staple",      # Grundzutaten (Mehltypen, Hülsenfrüchte, Getreide)
+]
+
+[frontmatter]
+required = ["kind", "lang"]
+optional = [
+  "parent",
+  "parents",
+  "botanical",        # Kurzverweis auf Ursprungspflanze (z. B. Olea europaea)
+  "genus",
+  "epithet",
+  "family",
+  "author",
+  "year",
+  "origin",           # Geografische Herkunft / Region
+  "ids",              # Normdaten (z. B. gbif, wikidata, bls)
+  "nutrition_per_100g",
+  "allergens",        # Optionale Liste (z. B. ["Senf", "Sesam"])
+  "media",
+]
+
+[frontmatter.nutrition_per_100g]
+basis = "100 g oder 100 ml"
+fields = ["calories", "protein", "carbohydrate", "fat", "fiber", "salt"]
+
+[sigils.names]
+# ~Name{qualifizierer} – automatisches Matching zu Cooklang-@Zutaten
+qualifiers = ["de", "en", "fr", "it", "es", "hi", "syn", "regional", "trade"]
+
+[sigils.traits]
+# #Merkmal{Wert} oder #Merkmal{Wert%Einheit}
+recommended = [
+  "Pflanzenteil",
+  "Aroma",
+  "Geschmack",
+  "Körnung",
+  "Herkunft",
+  "Herstellung",
+  "Lagerung",
+  "Haltbarkeit",
+  "Rauchpunkt",
+  "Saison",
+  "Dosierung",
+  "Rezept",           # Verweis auf eigene .cook-Datei (z. B. bei Mischungen)
+]
+
+[sigils.relations]
+# &Beziehung{Ziel}
+allowed = [
+  "Harmoniert",       # Klassische kulinarische Partner
+  "Ersatz",           # Praktische Alternative bei leerem Glas
+  "Konflikt",         # Aromatische Reibung / überdeckt feinere Noten
+  "Verwechslung",     # Häufige Verwechslungsgefahr (z. B. Kümmel vs. Kreuzkümmel)
+  "Basis",            # Rohstoff-Herkunft (z. B. Senf -> Sinapis alba)
+  "Bestandteil",      # Einzelkomponenten einer Gewürzmischung (kind = "blend")
+]
+
+[media]
+# Semantische Bild-Suffixe: Dateiname.<suffix>.jpg
+suffixes = [
+  "default",          # Standard-Ansicht (Buch / Übersicht)
+  "spice",            # Produktfoto / gemahlenes oder ganzes Gewürz
+  "habitus",          # Ursprungspflanze im Ganzen
+  "texture",          # Nahaufnahme (Körnung, Farbe, Konsistenz)
+  "label",            # Motiv/Illustration für Gläser-Etiketten
+]
+require_attribution = true
