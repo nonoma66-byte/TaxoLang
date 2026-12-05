@@ -1,0 +1,51 @@
+---
+rank: species
+parent: Quercus
+genus: Quercus
+epithet: robur
+author: L.
+year: 1753
+lang: de
+status:
+  iucn: LC
+  rl_de: "*"
+ids:
+  gbif: 2878688
+  wikidata: "Q165145"
+sources:
+  - "Rothmaler – Exkursionsflora von Deutschland"
+  - "Eigene Feldbeobachtung im Elbe-Auenwald"
+media:
+  default:
+    author: "Max Mustermann"
+    license: "CC-BY-SA 4.0"
+  habitus:
+    date: "2026-05-12"
+    caption: "Alte Stieleiche am Rand des Elbe-Auenwaldes"
+  blossom.1:
+    author: "Archiv / Fremdfoto"
+    license: "CC0"
+    source: "https://commons.wikimedia.org/"
+    date: "um 2020"
+    caption: "Männliche Kätzchen im Frühjahr"
+---
+
+-- Referenzdatensatz nach TaxoLang v0.1.1
+
+[-
+  Dieser mehrzeilige Blockkommentar wird vom Parser ignoriert.
+  Er eignet sich für Redaktionsnotizen oder offene Rückfragen.
+-]
+
+== Beschreibung ==
+Die @Stieleiche{Quercus robur} – regional auch ~Sommereiche{de} oder ~Deutsche Eiche{de} genannt (historisches Synonym ~Quercus pedunculata{syn}) – erreicht eine #Wuchshöhe{20-40%m} und ist **#winterhart**.
+
+== Standort & Ökologie ==
+Sie wächst bevorzugt auf #Boden{feucht, lehmig} im #Biotop{EUNIS:G1.22} mit den Zeigerwerten #Ellenberg{L7 T6 K3 F5 R7 N6}. Die Blütezeit liegt im Zeitraum #Blüte{04-05}, die Winterhärte entspricht #WHZ{5a}.
+
+Ökologisch bildet sie eine &Mykorrhiza{Boletus edulis} (*Steinpilz*) und dient als &Wirtspflanze{Tortrix viridana} (*Grüner Eichenwickler*).
+
+== Bestimmung & Verwechslung ==
+Häufige &Verwechslung{Quercus petraea} (Traubeneiche).
+
+> Bestimmungshinweis: Die Eicheln sitzen an deutlich sichtbaren Stielen, während die Blätter fast ungestielt sind und einen geöhrten Blattgrund besitzen.
