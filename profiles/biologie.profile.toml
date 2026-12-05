@@ -1,0 +1,63 @@
+# TaxoLang – Standard-Fachprofil für Biologie (Botanik, Mykologie, Zoologie)
+# Diese Datei definiert das Fachvokabular und die Validierungsregeln für den generischen Core-Parser.
+
+[profile]
+name = "TaxoLang Biologie"
+spec = "0.1.1"
+file_extension = ".taxo"
+
+[frontmatter.fields]
+rank          = { type = "enum", values = ["kingdom", "class", "family", "genus", "species", "subsp", "var", "forma", "hybrid", "cultivar"], required = true }
+parent        = { type = "string", required = false }
+parents       = { type = "list", required = false }
+taxon         = { type = "string", required = false }   # Für höhere Ränge über Gattung (z. B. Fagaceae)
+genus         = { type = "string", required = false }   # Pflicht ab Rang "genus"
+epithet       = { type = "string", required = false }   # Pflicht ab Rang "species"
+infra_rank    = { type = "enum", values = ["subsp.", "var.", "f."], required = false }
+infra_epithet = { type = "string", required = false }
+cultivar      = { type = "string", required = false }
+hybrid        = { type = "enum", values = ["none", "species", "genus"], default = "none", required = false }
+author        = { type = "string", required = false }
+year          = { type = "string_or_int", required = false } # ISO-8601 bevorzugt, unscharfe Angaben erlaubt
+lang          = { type = "string", required = false }   # ISO-639-1 (z. B. "de", "en")
+status        = { type = "map", required = false }
+ids           = { type = "map", required = false }
+sources       = { type = "list", required = false }
+media         = { type = "map", required = false }
+
+[media]
+hero_suffix = "habitus"
+allowed_suffixes = [
+  # Allgemein
+  "habitus", "habitat", "detail",
+  # Botanik
+  "blossom", "leaf", "stem", "root", "fruit", "bark", "bud", "seed",
+  # Mykologie (Pilze)
+  "cap", "gills", "pores", "section", "spores",
+  # Zoologie
+  "dorsal", "ventral", "lateral", "track"
+]
+
+# Medien-Metadaten-Prüfung (für private Sammlungen einfach auf false setzen)
+require_metadata = true
+required_fields  = ["author", "license"]
+missing_fallback = "unknown"
+
+# Optionale Sammlungsvorgaben (unterste Stufe der Vererbungskette):
+# default_author  = "Max Mustermann"
+# default_license = "CC-BY-SA 4.0"
+
+[relations]
+allowed_types = [
+  "Symbiose",
+  "Mykorrhiza",
+  "Wirtspflanze",
+  "Bestaeuber",
+  "Parasit",
+  "Verwechslung",
+  "Schaedling"
+]
+
+[aliases]
+# Erlaubte Typen in ~Begriff{typ}: ISO-639-1 Sprachcodes + taxonomische Kürzel
+special_types = ["syn", "bas"]
