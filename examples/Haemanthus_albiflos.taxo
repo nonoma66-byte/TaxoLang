@@ -1,0 +1,40 @@
+---
+rank: species
+parent: Haemanthus
+genus: Haemanthus
+epithet: albiflos
+author: Jacq.
+year: 1797
+lang: de
+ids:
+  gbif: 2855156
+  wikidata: "Q1459502"
+  ipni: "64682-1"
+sources:
+  - "Eigene Kulturbeobachtung (Büro & Zimmerkultur)"
+media:
+  default:
+    author: "Max Mustermann"
+    license: "CC-BY-SA 4.0"
+  habitus:
+    date: "2026-12-04"
+    caption: "Weißblütige Blutblume nach dem Umzug aus dem Büro"
+  blossom.1:
+    date: "2027-11"
+    caption: "Erste weiße Pinselblüte"
+---
+
+-- Zimmerpflanzen-Bestand / TaxoLang v0.1.1
+
+== Beschreibung ==
+Die @Weißblütige Blutblume{Haemanthus albiflos} – im Deutschen auch ~Elefantenohr{de}, ~Elefantenzunge{de} oder ~Rasierpinselpflanze{de} genannt (engl. ~Paintbrush{en}, historisches Synonym ~Haemanthus albomaculatus{syn}) – ist eine Zwiebelpflanze aus der Familie @Amaryllisgewächse{Amaryllidaceae} und **#immergrün**.
+
+Sie erreicht eine #Wuchshöhe{20-30%cm} und trägt zweizeilig gefächerte, fleischige Blätter mit feinen weißen Härchen am Blattrand.
+
+== Kultur & Pflege ==
+Die Pflanze bevorzugt #Licht{hell, halbschattig} und #Substrat{durchlässig, mineralisch}. Die Hauptblütezeit liegt im Zeitraum #Blüte{10-02} mit charakteristischen weißen Pinselblüten. In der Kultur schätzt sie #Temperatur{10-22%°C}, #Gießen{mäßig} und ist #giftig.
+
+== Verwechslung ==
+Im Habitus besteht eine starke &Verwechslung{Clivia miniata} (*Clivie*); beim deutschen Trivialnamen „Elefantenohr“ zudem eine häufige &Verwechslung{Alocasia macrorrhizos} (*Pfeilblatt*).
+
+> Kulturhinweis: Die grüne Zwiebel immer nur zu einem Drittel einpflanzen. Blüht williger bei engem Wurzelraum und kühlerem Winterstandort (ca. 10–15 °C).
