@@ -68,13 +68,16 @@ Sie wächst im #Biotop{EUNIS:G1.22} mit den Zeigerwerten #Ellenberg{L7 T6 K3 F5 
  * Blöcke & Kommentare: == Abschnitt == gliedert längere Texte, -- und [- ... -] dienen als Kommentare, > markiert hervorgehobene Beobachtungen. Basis-Markdown (**fett**, *kursiv*) wird unverändert durchgereicht.
  * Bilder ohne kaputte Pfade: Fotos liegen einfach im selben Ordner wie ihre .taxo-Datei und werden über semantische Suffixe zugeordnet – z. B. Quercus_robur.habitus.jpg oder Quercus_robur.blossom.1.jpg. Urheber, Quellen und Lizenzen stehen transparent im YAML-Header (kein unsicheres EXIF-Auslesen im Kern).
  * Freie Ordnerstruktur: Der Stammbaum entsteht ausschließlich über parent:/parents: – du sortierst deine Ordner so, wie es für deinen Alltag am besten passt.
-🛠️ Geplante Architektur & CLI (taxo)
+
+   
+## 🛠️ Geplante Architektur & CLI (taxo)
+
 Das Projekt entsteht nach dem Spec-Driven-Development-Prinzip: Zuerst steht die klare Spezifikation, dann folgt ein schlanker, schreibfreier Rust-Kern (später auch via PyO3 in Python-Apps nutzbar).
 Geplante Befehle für v0.1 (strikt schreibfrei nach Unix-Philosophie):
- * taxo parse <pfad> – Exportiert Dateien oder Sammlungen als JSON, CSV/TSV oder Markdown auf stdout.
- * taxo check <ordner> [--strict] – Prüft Syntax, Profil-Pflichtfelder, tote @/&-Verweise, Synonyme und Bildmetadaten.
- * taxo tree <ordner> – Zeichnet den taxonomischen Stammbaum als ASCII-Baum im Terminal.
- * taxo new "<Name>" – Generiert ein zum aktiven Profil passendes .taxo-Grundgerüst auf stdout.
+ * taxo parse `<pfad>` – Exportiert Dateien oder Sammlungen als JSON, CSV/TSV oder Markdown auf stdout.
+ * taxo check `<ordner>` [--strict] – Prüft Syntax, Profil-Pflichtfelder, tote @/&-Verweise, Synonyme und Bildmetadaten.
+ * taxo tree `<ordner>` – Zeichnet den taxonomischen Stammbaum als ASCII-Baum im Terminal.
+ * taxo new "`<Name>`" – Generiert ein zum aktiven Profil passendes .taxo-Grundgerüst auf stdout.
 
 ## 📚 Dokumentation
  * CONSTITUTION.md – Unverrückbare Grundprinzipien des Projekts
