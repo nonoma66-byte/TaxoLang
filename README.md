@@ -1,2 +1,90 @@
 # TaxoLang-
-Menschenlesbares, langzeitstabiles Klartext-Format (inspiriert von Cooklang) für biologische Taxonomien, Sammlungen und Archive – betrieben von einem generischen, profilbasierten Parser.
+Menschenlesbares, langzeitstabiles Klartext-Format
+
+**Menschenlesbares, langzeitstabiles Klartext-Format (inspiriert von [Cooklang](https://cooklang.org/)) für biologische Taxonomien, Sammlungen und Archive – betrieben von einem generischen, profilbasierten Parser.**
+
+![Status](https://img.shields.io/badge/status-spec--driven%20design-brightgreen)
+![Spec](https://img.shields.io/badge/spec-v0.1.1-blue)
+![Core](https://img.shields.io/badge/core-Rust-orange)
+
+---
+
+## 💡 Die Idee
+
+In der Biologie und im Archivwesen gibt es mächtige Standards wie Darwin Core oder EAD – doch sie sind für Datenbanken und Maschinen gebaut, nicht für Menschen. Wer Feldnotizen, Pflanzenbestände, Herbarbelege oder Sammlungen einfach im Texteditor pflegen und per Git versionieren möchte, landet schnell bei unstrukturiertem Freitext.
+
+**TaxoLang** schließt genau diese Lücke:
+* **Langzeitarchivierung zuerst:** Reiner UTF-8-Klartext. Jede `.taxo`-Datei bleibt auch in 50 Jahren ohne Spezialsoftware lesbar.
+* **Reines Transportmedium:** Kein Layout, kein Satz, kein Software-Lock-in. TaxoLang transportiert strukturierte Informationen – Apps, Export-Skripte oder Publikations-Tools übernehmen die Darstellung.
+* **Ein Motor, viele Welten:** Der Kern-Parser kennt nur die allgemeine Grammatik. Das Fachwissen (Pflichtfelder, Bild-Suffixe, Beziehungen) liegt in einfachen `.profile.toml`-Dateien. So lässt sich derselbe Parser neben **TaxoLang** (Biologie) künftig auch für **ArchivLang** (Archiv/Museum) oder **GeoLang** (Geologie) nutzen.
+
+---
+
+## ✨ Ein Beispiel (`Quercus_robur.taxo`)
+
+TaxoLang kombiniert ein strukturiertes **YAML-Frontmatter** (für strenge Systematik, Normdaten und Bildmetadaten) mit **vier schlanken Inline-Sigils** im Fließtext:
+
+```text
+---
+rank: species
+parent: Quercus
+genus: Quercus
+epithet: robur
+author: L.
+year: 1753
+lang: de
+status:
+  iucn: LC
+  rl_de: "*"
+ids:
+  gbif: 2878688
+media:
+  default:
+    author: "Max Mustermann"
+    license: "CC-BY-SA 4.0"
+---
+
+-- Referenzdatensatz nach TaxoLang v0.1.1
+
+== Beschreibung ==
+Die @Stieleiche{Quercus robur} – auch ~Sommereiche{de} oder historisch ~Quercus pedunculata{syn} – erreicht eine #Wuchshöhe{20-40%m} und ist **#winterhart**.
+
+== Standort & Ökologie ==
+Sie wächst im #Biotop{EUNIS:G1.22} mit den Zeigerwerten #Ellenberg{L7 T6 K3 F5 R7 N6} und blüht im Zeitraum #Blüte{04-05}.
+Ökologisch bildet sie eine &Mykorrhiza{Boletus edulis} und dient als &Wirtspflanze{Tortrix viridana}. Häufige &Verwechslung{Quercus petraea} (Traubeneiche).
+
+> Bestimmungshinweis: Eicheln sitzen an deutlich sichtbaren Stielen, Blätter sind fast ungestielt mit geöhrtem Grund.
+
+Die vier Inline-Sigils im Überblick
+| Sigil | Bedeutung | Beispiel |
+|---|---|---|
+| @ | Verweis auf ein Taxon / Objekt | @Stieleiche{Quercus robur} |
+| ~ | Trivialname, Synonym oder Basionym | ~Sommereiche{de}, ~Quercus pedunculata{syn} |
+| # | Merkmal, Messwert oder Tag | #Wuchshöhe{20-40%m}, #winterhart |
+| & | Gerichtete ökologische Beziehung | &Mykorrhiza{Boletus edulis}, &Verwechslung{...} |
+ * Blöcke & Kommentare: == Abschnitt == gliedert längere Texte, -- und [- ... -] dienen als Kommentare, > markiert hervorgehobene Beobachtungen. Basis-Markdown (**fett**, *kursiv*) wird unverändert durchgereicht.
+ * Bilder ohne kaputte Pfade: Fotos liegen einfach im selben Ordner wie ihre .taxo-Datei und werden über semantische Suffixe zugeordnet – z. B. Quercus_robur.habitus.jpg oder Quercus_robur.blossom.1.jpg. Urheber, Quellen und Lizenzen stehen transparent im YAML-Header (kein unsicheres EXIF-Auslesen im Kern).
+ * Freie Ordnerstruktur: Der Stammbaum entsteht ausschließlich über parent:/parents: – du sortierst deine Ordner so, wie es für deinen Alltag am besten passt.
+🛠️ Geplante Architektur & CLI (taxo)
+Das Projekt entsteht nach dem Spec-Driven-Development-Prinzip: Zuerst steht die klare Spezifikation, dann folgt ein schlanker, schreibfreier Rust-Kern (später auch via PyO3 in Python-Apps nutzbar).
+Geplante Befehle für v0.1 (strikt schreibfrei nach Unix-Philosophie):
+ * taxo parse <pfad> – Exportiert Dateien oder Sammlungen als JSON, CSV/TSV oder Markdown auf stdout.
+ * taxo check <ordner> [--strict] – Prüft Syntax, Profil-Pflichtfelder, tote @/&-Verweise, Synonyme und Bildmetadaten.
+ * taxo tree <ordner> – Zeichnet den taxonomischen Stammbaum als ASCII-Baum im Terminal.
+ * taxo new "<Name>" – Generiert ein zum aktiven Profil passendes .taxo-Grundgerüst auf stdout.
+📚 Dokumentation
+ * CONSTITUTION.md – Unverrückbare Grundprinzipien des Projekts
+ * docs/SPEC.md – Vollständige Spezifikation v0.1.1 (Core-Standard & Biologie-Profil)
+ * docs/PLAN.md – Technischer Architektur-Plan (Rust-Core, CLI, PyO3)
+ * docs/TASKS.md – Roadmap & Arbeitspakete für v0.1
+ * profiles/ – Deklarative .profile.toml-Dateien
+ * examples/ – Praxisbeispiele (Quercus_robur.taxo, Haemanthus_albiflos.taxo)
+🤝 Mitmachen & Feedback
+TaxoLang steht noch ganz am Anfang – und genau jetzt ist der beste Zeitpunkt zum Mitdenken!
+Egal ob du Botaniker, Zoologin, Mykologe, Gärtnerin, Archivar oder Rust-/Python-Enthusiast bist:
+ * Fehlt dir ein wichtiges Feld, ein Bild-Suffix oder ein biologischer Sonderfall?
+ * Hast du Ideen für ein eigenes Profil (z. B. Pilze, Entomologie, Archiv)?
+Öffne gern ein Issue oder starte eine Discussion – jede Perspektive aus der Praxis macht das Format robuster!
+📄 Lizenz
+Veröffentlicht unter der MIT-Lizenz
+
