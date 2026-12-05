@@ -1,0 +1,32 @@
+---
+kind: oil
+parent: Pflanzenoele
+botanical: Olea europaea
+family: Oleaceae
+lang: de
+origin: Mittelmeerraum
+ids:
+  gbif: 5415040
+nutrition_per_100g:
+  calories: 884 kcal
+  fat: 100 g
+  carbohydrate: 0 g
+  protein: 0 g
+  salt: 0 g
+media:
+  default:
+    author: "Sven Hertel"
+    license: "CC-BY-SA 4.0"
+---
+
+-- Referenzdatensatz nach TaxoLang v0.1.1 (Profil: warenkunde)
+
+== Charakter & Verwendung ==
+~Olivenöl nativ extra{de} – auch ~Olivenöl{syn} oder ~Extra Vergine{it} – wird aus den Früchten des @Olivenbaums{Olea europaea} kaltgepresst gewonnen (#Herstellung{mechanisch, kaltgepresst}).
+Das #Aroma{fruchtig, grasig, leicht pfeffrig} passt hervorragend zu Salaten, kalter Küche und mildem Garen. Es hat einen moderaten #Rauchpunkt{160-190%°C} und eine #Haltbarkeit{18%Monate} bei #Lagerung{dunkel, kühl, luftdicht}.
+
+== Küche & Kombinatorik ==
+Es &Harmoniert{Ocimum basilicum} (Basilikum), &Harmoniert{Allium sativum} (Knoblauch), &Harmoniert{Salvia rosmarinus} (Rosmarin) und &Harmoniert{Thymus vulgaris}.
+Zum sehr heißen Anbraten dient &Ersatz{Rapsöl raffiniert} (höherer Rauchpunkt). Eine typische &Konflikt{Neutrales Emulsionsöl} entsteht bei schnellen Kalt-Emulsionen.
+
+> Rezepthinweis: Nicht zum sehr heißen Anbraten verwenden (Rauchpunkt beachten). Bei schneller Emulsion mit dem Stabmixer – etwa für Mayonnaise – werden die enthaltenen Bitterstoffe (Polyphenole) freigesetzt und das Ergebnis schmeckt unangenehm bitter; dafür lieber neutrales Raps- oder Sonnenblumenöl nehmen.
