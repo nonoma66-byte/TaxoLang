@@ -4,12 +4,15 @@
 //! (Frontmatter, Abschnitte, Blöcke, Sigils, Medienzuordnung) und enthält
 //! bewusst keinerlei Fachlogik (z. B. Biologie oder Warenkunde).
 
+pub mod ast;
 pub mod frontmatter;
+pub mod parser;
 
 use std::fmt;
 
 use serde::Serialize;
 
+use crate::ast::{InlineNode, Section};
 use crate::frontmatter::Metadata;
 
 /// Fehler beim Einlesen und Parsen eines TaxoLang-Dokuments.
@@ -21,6 +24,8 @@ pub enum ParseError {
     FrontmatterNotAMapping,
     /// Das YAML-Frontmatter enthält einen Syntax- oder Typfehler.
     InvalidYaml(serde_yaml::Error),
+    /// Ein mit `[-` begonnener Blockkommentar wurde nicht mit `-]` geschlossen.
+    UnclosedBlockComment,
 }
 
 impl fmt::Display for ParseError {
@@ -39,6 +44,12 @@ impl fmt::Display for ParseError {
                 )
             }
             Self::InvalidYaml(err) => write!(f, "Ungültiges YAML im Frontmatter: {err}"),
+            Self::UnclosedBlockComment => {
+                write!(
+                    f,
+                    "Blockkommentar beginnt mit '[-', wird aber nicht mit '-]' geschlossen"
+                )
+            }
         }
     }
 }
@@ -47,7 +58,9 @@ impl std::error::Error for ParseError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::InvalidYaml(err) => Some(err),
-            Self::UnclosedFrontmatter | Self::FrontmatterNotAMapping => None,
+            Self::UnclosedFrontmatter
+            | Self::FrontmatterNotAMapping
+            | Self::UnclosedBlockComment => None,
         }
     }
 }
@@ -58,38 +71,47 @@ impl From<serde_yaml::Error> for ParseError {
     }
 }
 
-/// Generische Repräsentation eines eingelesenen TaxoLang-Dokuments.
-///
-/// Wird in T1.3 um geparste Abschnitte (`sections`) und Syntax-Knoten erweitert.
+/// Generische Repräsentation eines vollständig geparsten TaxoLang-Dokuments.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct GenericDocument {
     /// Generische Metadaten aus dem YAML-Frontmatter (leer, falls kein Header vorhanden).
     pub meta: Metadata,
-    /// Roher Fließtext nach dem Frontmatter (wird in T1.3 strukturiert geparst).
-    pub body: String,
+    /// Strukturierte Abschnitte (`== Titel ==`) mit ihren Absätzen, Notizen und Sigils.
+    pub sections: Vec<Section>,
+}
+
+impl GenericDocument {
+    /// Liefert alle Inline-Knoten (Fließtext und Sigils) über sämtliche Abschnitte hinweg.
+    pub fn all_nodes(&self) -> impl Iterator<Item = &InlineNode> {
+        self.sections
+            .iter()
+            .flat_map(|section| &section.blocks)
+            .flat_map(|block| block.nodes())
+    }
 }
 
 /// Parst einen TaxoLang-Text in ein [`GenericDocument`].
 pub fn parse_document(input: &str) -> Result<GenericDocument, ParseError> {
     let (meta, body) = frontmatter::extract_frontmatter(input)?;
+    let sections = parser::parse_body(body)?;
 
-    Ok(GenericDocument {
-        meta,
-        body: body.to_string(),
-    })
+    Ok(GenericDocument { meta, sections })
 }
 
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
+    use crate::ast::Block;
+
     use super::*;
 
     #[test]
-    fn parses_quercus_robur_example_frontmatter() {
+    fn parses_quercus_robur_example_completely() {
         let input = include_str!("../examples/Quercus_robur.taxo");
         let doc = parse_document(input).expect("Quercus_robur.taxo sollte parsebar sein");
 
+        // Frontmatter prüfen
         assert_eq!(doc.meta.get("rank"), Some(&json!("species")));
         assert_eq!(doc.meta.get("genus"), Some(&json!("Quercus")));
         assert_eq!(doc.meta.get("epithet"), Some(&json!("robur")));
@@ -98,16 +120,65 @@ mod tests {
         assert_eq!(doc.meta["ids"]["gbif"], json!(2878688));
         assert_eq!(doc.meta["media"]["blossom.1"]["license"], json!("CC0"));
 
-        assert!(doc.body.contains("== Beschreibung =="));
-        assert!(!doc.body.trim_start().starts_with("---"));
+        // Abschnitte prüfen (Kommentare am Anfang dürfen keinen leeren Abschnitt erzeugen)
+        let titles: Vec<Option<&str>> = doc.sections.iter().map(|s| s.title.as_deref()).collect();
+        assert_eq!(
+            titles,
+            vec![
+                Some("Beschreibung"),
+                Some("Standort & Ökologie"),
+                Some("Bestimmung & Verwechslung"),
+            ]
+        );
 
-        // Sicherstellen, dass das komplette GenericDocument sauber nach JSON serialisiert.
+        // Sigils quer über das Dokument prüfen
+        let nodes: Vec<&InlineNode> = doc.all_nodes().collect();
+        assert!(nodes.contains(&&InlineNode::EntityRef {
+            label: "Stieleiche".to_string(),
+            target: Some("Quercus robur".to_string()),
+        }));
+        assert!(nodes.contains(&&InlineNode::Alias {
+            label: "Deutsche Eiche".to_string(),
+            kind: Some("de".to_string()),
+        }));
+        assert!(nodes.contains(&&InlineNode::Alias {
+            label: "Quercus pedunculata".to_string(),
+            kind: Some("syn".to_string()),
+        }));
+        assert!(nodes.contains(&&InlineNode::Attribute {
+            key: "Wuchshöhe".to_string(),
+            value: Some("20-40".to_string()),
+            unit: Some("m".to_string()),
+        }));
+        assert!(nodes.contains(&&InlineNode::Attribute {
+            key: "winterhart".to_string(),
+            value: None,
+            unit: None,
+        }));
+        assert!(nodes.contains(&&InlineNode::Relation {
+            relation_type: "Mykorrhiza".to_string(),
+            target: Some("Boletus edulis".to_string()),
+        }));
+        assert!(nodes.contains(&&InlineNode::Relation {
+            relation_type: "Verwechslung".to_string(),
+            target: Some("Quercus petraea".to_string()),
+        }));
+
+        // Notiz-Block im letzten Abschnitt prüfen
+        let last_section = doc.sections.last().expect("Letzter Abschnitt existiert");
+        assert!(matches!(
+            last_section.blocks.last(),
+            Some(Block::Note { .. })
+        ));
+
+        // JSON-Serialisierung und Abwesenheit von Kommentaren prüfen
         let json = serde_json::to_string(&doc).expect("JSON-Serialisierung sollte funktionieren");
-        assert!(json.contains("\"Quercus\""));
+        assert!(!json.contains("Referenzdatensatz"));
+        assert!(!json.contains("Redaktionsnotizen"));
     }
 
     #[test]
-    fn parses_haemanthus_albiflos_example_frontmatter() {
+    fn parses_haemanthus_albiflos_example_completely() {
         let input = include_str!("../examples/Haemanthus_albiflos.taxo");
         let doc = parse_document(input).expect("Haemanthus_albiflos.taxo sollte parsebar sein");
 
@@ -118,7 +189,37 @@ mod tests {
             doc.meta["media"]["default"]["author"],
             json!("Max Mustermann")
         );
-        assert!(doc.body.contains("== Kultur & Pflege =="));
+
+        let titles: Vec<Option<&str>> = doc.sections.iter().map(|s| s.title.as_deref()).collect();
+        assert_eq!(
+            titles,
+            vec![
+                Some("Beschreibung"),
+                Some("Kultur & Pflege"),
+                Some("Verwechslung"),
+            ]
+        );
+
+        let nodes: Vec<&InlineNode> = doc.all_nodes().collect();
+        assert!(nodes.contains(&&InlineNode::EntityRef {
+            label: "Weißblütige Blutblume".to_string(),
+            target: Some("Haemanthus albiflos".to_string()),
+        }));
+        assert!(nodes.contains(&&InlineNode::Attribute {
+            key: "Temperatur".to_string(),
+            value: Some("10-22".to_string()),
+            unit: Some("°C".to_string()),
+        }));
+        assert!(nodes.contains(&&InlineNode::Attribute {
+            key: "immergrün".to_string(),
+            value: None,
+            unit: None,
+        }));
+        assert!(nodes.contains(&&InlineNode::Attribute {
+            key: "giftig".to_string(),
+            value: None,
+            unit: None,
+        }));
     }
 
     #[test]
@@ -132,10 +233,47 @@ mod tests {
             json!("379 kcal")
         );
 
+        let garam_nodes: Vec<&InlineNode> = garam.all_nodes().collect();
+        assert!(garam_nodes.contains(&&InlineNode::Alias {
+            label: "Garam Masala".to_string(),
+            kind: Some("de".to_string()),
+        }));
+        assert!(garam_nodes.contains(&&InlineNode::Attribute {
+            key: "Dosierung".to_string(),
+            value: Some("0.5-1".to_string()),
+            unit: Some("TL pro Gericht".to_string()),
+        }));
+        assert!(garam_nodes.contains(&&InlineNode::Attribute {
+            key: "Rezept".to_string(),
+            value: Some("./Grundrezepte/Garam Masala.cook".to_string()),
+            unit: None,
+        }));
+        let constituent_count = garam_nodes
+            .iter()
+            .filter(|n| {
+                matches!(
+                    n,
+                    InlineNode::Relation { relation_type, .. } if relation_type == "Bestandteil"
+                )
+            })
+            .count();
+        assert_eq!(constituent_count, 9);
+
         let oil = parse_document(include_str!("../examples/Olivenoel_nativ_extra.taxo"))
             .expect("Olivenoel_nativ_extra.taxo sollte parsebar sein");
         assert_eq!(oil.meta.get("kind"), Some(&json!("oil")));
         assert_eq!(oil.meta.get("botanical"), Some(&json!("Olea europaea")));
         assert_eq!(oil.meta.get("origin"), Some(&json!("Mittelmeerraum")));
+
+        let oil_nodes: Vec<&InlineNode> = oil.all_nodes().collect();
+        assert!(oil_nodes.contains(&&InlineNode::Alias {
+            label: "Olivenöl nativ extra".to_string(),
+            kind: Some("de".to_string()),
+        }));
+        assert!(oil_nodes.contains(&&InlineNode::Attribute {
+            key: "Rauchpunkt".to_string(),
+            value: Some("160-190".to_string()),
+            unit: Some("°C".to_string()),
+        }));
     }
 }

@@ -9,8 +9,8 @@ Jeder Task ist ein kleiner, eigenständig testbarer vertikaler Schnitt. Der näc
 ## Phase 1: Erster vertikaler Schnitt (Single-File-Parser)
 - [x] **T1.1:** Rust-Projekt anlegen (`cargo init --name taxo`), Dependencies (`clap`, `serde`, `serde_json`, `serde_yaml`) hinzufügen.
 - [x] **T1.2:** YAML-Frontmatter vom Fließtext trennen und als generische Map einlesen.
-- [ ] **T1.3:** Fließtext-Parser für `== Abschnitte ==`, Kommentare (`--`, `[- ... -]`), Notizen (`>`) und die vier Sigils (`@`, `~`, `#`, `&`) inkl. Prozent-Regel (`60-80%%`) und Escaping umsetzen.
-- [ ] **T1.4:** `taxo parse <datei>` gibt das geparste Dokument als JSON auf `stdout` aus – getestet an beiden `examples/*.taxo`-Dateien.
+- [x] **T1.3:** Fließtext-Parser für `== Abschnitte ==`, Kommentare (`--`, `[- ... -]`), Notizen (`>`) und die vier Sigils (`@`, `~`, `#`, `&`) inkl. Prozent-Regel (`60-80%%`) und Escaping umsetzen.
+- [x] **T1.4:** `taxo parse <datei>` gibt das geparste Dokument als JSON auf `stdout` aus – getestet an beiden `examples/*.taxo`-Dateien.
 
 ## Phase 2: Ordner, Medien & Stammbaum
 - [ ] **T2.1:** Rekursiver Ordner-Scan + Eindeutigkeitsprüfung der Dateinamen.
