@@ -6,7 +6,10 @@
 
 pub mod ast;
 pub mod frontmatter;
+pub mod media;
 pub mod parser;
+pub mod scanner;
+pub mod tree;
 
 use std::fmt;
 
@@ -14,6 +17,7 @@ use serde::Serialize;
 
 use crate::ast::{InlineNode, Section};
 use crate::frontmatter::Metadata;
+use crate::media::MediaItem;
 
 /// Fehler beim Einlesen und Parsen eines TaxoLang-Dokuments.
 #[derive(Debug)]
@@ -78,6 +82,9 @@ pub struct GenericDocument {
     pub meta: Metadata,
     /// Strukturierte Abschnitte (`== Titel ==`) mit ihren Absätzen, Notizen und Sigils.
     pub sections: Vec<Section>,
+    /// Zugeordnete Medien im selben Ordner inkl. aufgelöster Metadaten.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub media: Vec<MediaItem>,
 }
 
 impl GenericDocument {
@@ -95,7 +102,11 @@ pub fn parse_document(input: &str) -> Result<GenericDocument, ParseError> {
     let (meta, body) = frontmatter::extract_frontmatter(input)?;
     let sections = parser::parse_body(body)?;
 
-    Ok(GenericDocument { meta, sections })
+    Ok(GenericDocument {
+        meta,
+        sections,
+        media: Vec::new(),
+    })
 }
 
 #[cfg(test)]

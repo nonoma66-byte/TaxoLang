@@ -13,9 +13,9 @@ Jeder Task ist ein kleiner, eigenständig testbarer vertikaler Schnitt. Der näc
 - [x] **T1.4:** `taxo parse <datei>` gibt das geparste Dokument als JSON auf `stdout` aus – getestet an beiden `examples/*.taxo`-Dateien.
 
 ## Phase 2: Ordner, Medien & Stammbaum
-- [ ] **T2.1:** Rekursiver Ordner-Scan + Eindeutigkeitsprüfung der Dateinamen.
-- [ ] **T2.2:** Case-insensitive Medien-Zuordnung (Rechts-nach-links-Parsing) inkl. Vererbungskette für `media:`-Metadaten.
-- [ ] **T2.3:** `taxo tree <ordner>` baut den Stammbaum über `parent:`/`parents:` als ASCII-Baum auf.
+- [x] **T2.1:** Rekursiver Ordner-Scan + Eindeutigkeitsprüfung der Dateinamen.
+- [x] **T2.2:** Case-insensitive Medien-Zuordnung (Rechts-nach-links-Parsing) inkl. Vererbungskette für `media:`-Metadaten.
+- [x] **T2.3:** `taxo tree <ordner>` baut den Stammbaum über `parent:`/`parents:` als ASCII-Baum auf.
 
 ## Phase 3: Profile, Check & Komfort
 - [ ] **T3.1:** `.profile.toml`-Loader mit 5-Stufen-Kaskade und `include_str!`-Default für `.taxo`.
