@@ -50,6 +50,51 @@ impl MediaMetadata {
         }
     }
 
+    /// Liefert alle fehlenden Felder aus `required_fields` zurück.
+    pub fn missing_required_fields<'a>(&self, required_fields: &'a [String]) -> Vec<&'a str> {
+        required_fields
+            .iter()
+            .filter_map(|field| {
+                let present = match field.to_ascii_lowercase().as_str() {
+                    "author" => self.author.as_deref().is_some_and(|v| !v.is_empty()),
+                    "license" => self.license.as_deref().is_some_and(|v| !v.is_empty()),
+                    "date" => self.date.as_deref().is_some_and(|v| !v.is_empty()),
+                    "source" => self.source.as_deref().is_some_and(|v| !v.is_empty()),
+                    "caption" => self.caption.as_deref().is_some_and(|v| !v.is_empty()),
+                    _ => true,
+                };
+                if present { None } else { Some(field.as_str()) }
+            })
+            .collect()
+    }
+
+    /// Ersetzt fehlende Pflichtfelder durch den konfigurierten Platzhalter
+    /// (z. B. `"unknown"`) für saubere Datenexporte.
+    pub fn with_missing_fallback(&self, required_fields: &[String], fallback: &str) -> Self {
+        let mut result = self.clone();
+        for field in required_fields {
+            match field.to_ascii_lowercase().as_str() {
+                "author" if result.author.as_deref().is_none_or(str::is_empty) => {
+                    result.author = Some(fallback.to_string());
+                }
+                "license" if result.license.as_deref().is_none_or(str::is_empty) => {
+                    result.license = Some(fallback.to_string());
+                }
+                "date" if result.date.as_deref().is_none_or(str::is_empty) => {
+                    result.date = Some(fallback.to_string());
+                }
+                "source" if result.source.as_deref().is_none_or(str::is_empty) => {
+                    result.source = Some(fallback.to_string());
+                }
+                "caption" if result.caption.as_deref().is_none_or(str::is_empty) => {
+                    result.caption = Some(fallback.to_string());
+                }
+                _ => {}
+            }
+        }
+        result
+    }
+
     /// Extrahiert Bildmetadaten aus einem JSON/YAML-Objekt (z. B. `media.default`).
     fn from_value_object(value: &Value) -> Self {
         let Some(map) = value.as_object() else {

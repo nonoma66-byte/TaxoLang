@@ -18,6 +18,6 @@ Jeder Task ist ein kleiner, eigenständig testbarer vertikaler Schnitt. Der näc
 - [x] **T2.3:** `taxo tree <ordner>` baut den Stammbaum über `parent:`/`parents:` als ASCII-Baum auf.
 
 ## Phase 3: Profile, Check & Komfort
-- [ ] **T3.1:** `.profile.toml`-Loader mit 5-Stufen-Kaskade und `include_str!`-Default für `.taxo`.
-- [ ] **T3.2:** `taxo check <ordner> [--strict]` (Pflichtfelder, tote `@`/`&`-Links, Alias-Fallback für Synonyme, Medien-Warnungen, `"unknown"`-Fallback im JSON).
-- [ ] **T3.3:** Weitere Ausgabeformate für `taxo parse` (`csv`, `tsv`, `md` inkl. Kursiv-Typografie) sowie `taxo new "<Name>"` auf `stdout`.
+- [x] **T3.1:** `.profile.toml`-Loader mit 5-Stufen-Kaskade und `include_str!`-Default für `.taxo`.
+- [x] **T3.2:** `taxo check <ordner> [--strict]` (Pflichtfelder, tote `@`/`&`-Links, Alias-Fallback für Synonyme, Medien-Warnungen, `"unknown"`-Fallback im JSON).
+- [x] **T3.3:** Weitere Ausgabeformate für `taxo parse` (`csv`, `tsv`, `md` inkl. Kursiv-Typografie) sowie `taxo new "<Name>"` auf `stdout`.

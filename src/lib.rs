@@ -5,9 +5,12 @@
 //! bewusst keinerlei Fachlogik (z. B. Biologie oder Warenkunde).
 
 pub mod ast;
+pub mod check;
+pub mod export;
 pub mod frontmatter;
 pub mod media;
 pub mod parser;
+pub mod profile;
 pub mod scanner;
 pub mod tree;
 
