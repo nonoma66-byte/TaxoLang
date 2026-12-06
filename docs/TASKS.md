@@ -3,12 +3,12 @@
 Jeder Task ist ein kleiner, eigenständig testbarer vertikaler Schnitt. Der nächste Task startet erst, wenn der aktuelle sauber getestet ist.
 
 ## Phase 0: Fundament (ohne Code)
-- [ ] **T0.1:** Repository mit `CONSTITUTION.md`, `docs/SPEC.md`, `docs/PLAN.md`, `docs/TASKS.md` anlegen.
-- [ ] **T0.2:** `profiles/biologie.profile.toml` sowie die zwei Testdateien `examples/Quercus_robur.taxo` und `examples/Haemanthus_albiflos.taxo` committen.
+- [x] **T0.1:** Repository mit `CONSTITUTION.md`, `docs/SPEC.md`, `docs/PLAN.md`, `docs/TASKS.md` anlegen.
+- [x] **T0.2:** `profiles/biologie.profile.toml` sowie die zwei Testdateien `examples/Quercus_robur.taxo` und `examples/Haemanthus_albiflos.taxo` committen.
 
 ## Phase 1: Erster vertikaler Schnitt (Single-File-Parser)
-- [ ] **T1.1:** Rust-Projekt anlegen (`cargo init --name taxo`), Dependencies (`clap`, `serde`, `serde_json`, `serde_yaml`) hinzufügen.
-- [ ] **T1.2:** YAML-Frontmatter vom Fließtext trennen und als generische Map einlesen.
+- [x] **T1.1:** Rust-Projekt anlegen (`cargo init --name taxo`), Dependencies (`clap`, `serde`, `serde_json`, `serde_yaml`) hinzufügen.
+- [x] **T1.2:** YAML-Frontmatter vom Fließtext trennen und als generische Map einlesen.
 - [ ] **T1.3:** Fließtext-Parser für `== Abschnitte ==`, Kommentare (`--`, `[- ... -]`), Notizen (`>`) und die vier Sigils (`@`, `~`, `#`, `&`) inkl. Prozent-Regel (`60-80%%`) und Escaping umsetzen.
 - [ ] **T1.4:** `taxo parse <datei>` gibt das geparste Dokument als JSON auf `stdout` aus – getestet an beiden `examples/*.taxo`-Dateien.
 

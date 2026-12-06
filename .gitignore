@@ -1,0 +1,14 @@
+# Rust / Cargo Build-Artefakte
+/target/
+**/*.rs.bk
+*.pdb
+
+# Editoren & IDEs (lokale Arbeitsumgebung)
+.zed/
+.vscode/
+.idea/
+
+# Betriebssystem-Dateien
+Thumbs.db
+Desktop.ini
+.DS_Store
