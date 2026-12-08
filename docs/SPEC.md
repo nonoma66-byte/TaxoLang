@@ -45,6 +45,14 @@ Das aktive Fachprofil wird in dieser Reihenfolge gesucht:
 4. Eingebautes Standardprofil passend zur Dateiendung
 5. Reiner Syntax-Modus (Parsing ohne Profil-Validierung, mit Hinweis auf `stderr`)
 
+### Einzeldatei- und Sammlungs-Export (`taxo parse`)
+`taxo parse <pfad>` akzeptiert sowohl eine einzelne Datei als auch einen Sammlungsordner (Ausgabe immer schreibfrei auf `stdout`, Hinweise/Warnungen auf `stderr`):
+- **Einzeldatei:** Gibt das geparste Dokument (`meta`, `sections`, `media`) als JSON, CSV, TSV oder Markdown aus.
+- **Ordner (Sammlung):** Scannt rekursiv alle Dateien passend zur Profil-Endung in deterministischer Pfad-Reihenfolge und erzeugt:
+  - **JSON:** Ein Sammlungsobjekt mit optionalem `profile`-Namen und einer Liste `documents`. Jeder Eintrag trägt `id` (Basisname ohne Endung), `normalized_id` (für toleranten Abgleich von `parent:`/`@`/`&`-Verweisen), `path` (relativer Pfad mit `/`) sowie abgeflacht die Dokumentfelder (`meta`, `sections`, `media`). Medienpfade innerhalb von `media` werden ebenfalls relativ zum gescannten Ordner mit `/` normalisiert, sodass das JSON betriebssystemunabhängig (z. B. für GitHub Pages) nutzbar ist.
+  - **CSV / TSV:** Eine gemeinsame Tabelle aller Sigil-Knoten mit vorangestellter Spalte `document` (Basisname).
+  - **Markdown:** Alle Dokumente nacheinander, jeweils durch `---` getrennt.
+
 ---
 
 ## 2. Fachprofil: TaxoLang Biologie (v0.1.1)

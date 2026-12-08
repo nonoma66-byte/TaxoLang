@@ -1,0 +1,169 @@
+name: Release
+
+# Baut statisch gelinkte Release-Binaries für Linux (musl) und Windows (msvc)
+# und lädt sie samt SHA256-Prüfsummen in das GitHub Release hoch.
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Vorhandener Git-Tag für das Release (z. B. v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  prepare:
+    name: Release-Tag bestimmen
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.resolve.outputs.tag }}
+    steps:
+      - name: Tag validieren
+        id: resolve
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+            echo "Ungültiger Tag '$TAG' – erwartet wird z. B. v0.1.0" >&2
+            exit 1
+          fi
+
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build (${{ matrix.target }})
+    needs: prepare
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            binary: taxo
+            archive: tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            binary: taxo.exe
+            archive: zip
+
+    steps:
+      - name: Repository auf Tag auschecken
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+
+      - name: Rust-Toolchain mit Ziel-Target einrichten
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cargo-Cache laden
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release-${{ matrix.target }}
+
+      - name: musl-Tools unter Linux installieren
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools
+
+      - name: Statisches Release-Binary kompilieren
+        env:
+          # Erzwingt statisches Linken gegen musl (Linux) bzw. MSVC-CRT (Windows)
+          RUSTFLAGS: "-C target-feature=+crt-static"
+        run: cargo build --release --locked --target ${{ matrix.target }}
+
+      - name: Smoke-Test & Statik-Prüfung (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          BIN="target/${{ matrix.target }}/release/${{ matrix.binary }}"
+          file "$BIN"
+          file "$BIN" | grep -Eq 'statically linked|static-pie linked'
+          "$BIN" --version
+          "$BIN" parse examples/Quercus_robur.taxo > /dev/null
+
+      - name: Smoke-Test (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $bin = "target\${{ matrix.target }}\release\${{ matrix.binary }}"
+          & $bin --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $null = & $bin parse examples/Quercus_robur.taxo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Archiv packen (Linux tar.gz)
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: |
+          mkdir -p dist
+          tar -C "target/${{ matrix.target }}/release" \
+            -czf "dist/taxo-${{ matrix.target }}.tar.gz" \
+            "${{ matrix.binary }}"
+
+      - name: Archiv packen (Windows zip)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path "target\${{ matrix.target }}\release\${{ matrix.binary }}" -DestinationPath "dist\taxo-${{ matrix.target }}.zip" -Force
+
+      - name: Build-Artefakt zwischenspeichern
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist/*
+
+  release:
+    name: GitHub Release veröffentlichen
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Alle Build-Artefakte einsammeln
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: SHA256-Prüfsummen erzeugen
+        shell: bash
+        run: |
+          cd dist
+          sha256sum taxo-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Assets ins GitHub Release hochladen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          TAG="${{ needs.prepare.outputs.tag }}"
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "Bestehendes Release $TAG gefunden – ergänze/aktualisiere Assets..."
+            gh release upload "$TAG" dist/* --repo "${{ github.repository }}" --clobber
+          else
+            echo "Erstelle neues Release $TAG..."
+            gh release create "$TAG" dist/* \
+              --repo "${{ github.repository }}" \
+              --title "TaxoLang $TAG" \
+              --generate-notes
+          fi

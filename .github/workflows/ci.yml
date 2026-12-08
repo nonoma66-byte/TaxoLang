@@ -1,0 +1,55 @@
+name: CI
+
+# Prüft Formatierung, Lints und alle Tests auf Linux und Windows.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Format & Clippy (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Rust-Toolchain einrichten
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cargo-Cache laden
+        uses: Swatinem/rust-cache@v2
+
+      - name: Formatierung prüfen
+        run: cargo fmt --all -- --check
+
+      - name: Clippy ausführen
+        run: cargo clippy --all-targets -- -D warnings
+
+  test:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Rust-Toolchain einrichten
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cargo-Cache laden
+        uses: Swatinem/rust-cache@v2
+
+      - name: Unit- und Integrationstests ausführen
+        run: cargo test --locked

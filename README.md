@@ -79,6 +79,27 @@ Geplante Befehle für v0.1 (strikt schreibfrei nach Unix-Philosophie):
  * taxo tree `<ordner>` – Zeichnet den taxonomischen Stammbaum als ASCII-Baum im Terminal.
  * taxo new "`<Name>`" – Generiert ein zum aktiven Profil passendes .taxo-Grundgerüst auf stdout.
 
+## 📦 Releases & Einsatz in GitHub Actions (z. B. GitHub Pages)
+
+Über den Workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) werden automatisch **statisch gelinkte Binaries** ohne externe Laufzeit-Abhängigkeiten gebaut und im GitHub Release bereitgestellt:
+ * **Linux (`x86_64-unknown-linux-musl`):** `taxo-x86_64-unknown-linux-musl.tar.gz` (ideal für GitHub Actions / GitHub Pages)
+ * **Windows (`x86_64-pc-windows-msvc`):** `taxo-x86_64-pc-windows-msvc.zip`
+ * **Prüfsummen:** `SHA256SUMS.txt`
+
+Ein Release wird automatisch beim Push eines Versions-Tags (`v*`, z. B. `git tag v0.1.1 && git push origin v0.1.1`) erzeugt – oder manuell im Tab **Actions → Release → Run workflow** für einen bestehenden Tag angestoßen. *(Idee für später: bei Bedarf `aarch64-unknown-linux-musl` für ARM-Systeme/Raspberry Pi in der Build-Matrix ergänzen.)*
+
+**Einbindung in einem eigenen GitHub-Pages-Workflow (z. B. Projekt-Kosmos):**
+
+```yaml
+- name: TaxoLang CLI (statisches Linux-Binary) laden
+  run: |
+    curl -sSL https://github.com/nonoma66-byte/TaxoLang/releases/download/v0.1.1/taxo-x86_64-unknown-linux-musl.tar.gz \
+      | tar -xz
+    chmod +x taxo
+    sudo mv taxo /usr/local/bin/taxo
+    taxo --version
+```
+
 ## 📚 Dokumentation
  * CONSTITUTION.md – Unverrückbare Grundprinzipien des Projekts
  * docs/SPEC.md – Vollständige Spezifikation v0.1.1 (Core-Standard & Biologie-Profil)

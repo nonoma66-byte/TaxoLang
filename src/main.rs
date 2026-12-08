@@ -3,9 +3,15 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use taxo::export::{generate_new_template, sanitize_filename, to_csv, to_markdown, to_tsv};
+use taxo::GenericDocument;
+use taxo::export::{
+    CollectionDocument, CollectionExport, collection_to_csv, collection_to_markdown,
+    collection_to_tsv, generate_new_template, normalize_relative_path, sanitize_filename, to_csv,
+    to_markdown, to_tsv,
+};
 use taxo::media::{MediaMetadata, find_media_for_document};
-use taxo::profile::{ResolvedProfile, resolve_profile};
+use taxo::profile::{Profile, ResolvedProfile, resolve_profile};
+use taxo::scanner::scan_directory;
 
 /// Kommandozeilen-Oberfläche für TaxoLang.
 #[derive(Debug, Parser)]
@@ -26,9 +32,9 @@ enum OutputFormat {
 
 #[derive(Debug, Subcommand)]
 enum Commands {
-    /// Liest eine TaxoLang-Datei ein und gibt sie im gewählten Format auf stdout aus.
+    /// Liest eine Datei oder einen Sammlungsordner ein und gibt das Ergebnis auf stdout aus.
     Parse {
-        /// Pfad zur Eingabedatei (z. B. examples/Quercus_robur.taxo).
+        /// Pfad zur Eingabedatei oder zum Sammlungsordner (z. B. examples/Quercus_robur.taxo oder examples).
         path: PathBuf,
         /// Ausgabeformat: json, csv, tsv oder md.
         #[arg(short, long, value_enum, default_value_t = OutputFormat::Json)]
@@ -68,7 +74,7 @@ fn main() -> ExitCode {
             path,
             format,
             profile,
-        } => match parse_file(&path, format, profile.as_deref()) {
+        } => match parse_path(&path, format, profile.as_deref()) {
             Ok((output, warnings)) => {
                 for warning in warnings {
                     eprintln!("Warnung: {warning}");
@@ -112,6 +118,19 @@ fn main() -> ExitCode {
     }
 }
 
+/// Unterscheidet automatisch zwischen Einzeldatei und Sammlungsordner für `taxo parse`.
+fn parse_path(
+    path: &Path,
+    format: OutputFormat,
+    explicit_profile: Option<&Path>,
+) -> Result<(String, Vec<String>), String> {
+    if path.is_dir() {
+        parse_directory(path, format, explicit_profile)
+    } else {
+        parse_file(path, format, explicit_profile)
+    }
+}
+
 /// Liest eine Datei ein, parst sie als TaxoLang-Dokument (inkl. Medien im selben
 /// Ordner und optionalem `"unknown"`-Fallback aus dem Profil) und formatiert die Ausgabe.
 fn parse_file(
@@ -119,6 +138,101 @@ fn parse_file(
     format: OutputFormat,
     explicit_profile: Option<&Path>,
 ) -> Result<(String, Vec<String>), String> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| format!(".{e}"))
+        .unwrap_or_else(|| ".taxo".to_string());
+
+    let resolved = resolve_profile(explicit_profile, path, &ext).map_err(|err| err.to_string())?;
+    let mut warnings = Vec::new();
+    if let ResolvedProfile::SyntaxOnly { warning } = &resolved {
+        warnings.push(warning.clone());
+    }
+
+    let (document, doc_warnings) = load_document_with_media(path, resolved.profile(), None)?;
+    warnings.extend(doc_warnings);
+
+    let stem = path.file_stem().and_then(|s| s.to_str());
+    let rendered = match format {
+        OutputFormat::Json => serde_json::to_string_pretty(&document)
+            .map_err(|err| format!("JSON-Serialisierung fehlgeschlagen: {err}"))?,
+        OutputFormat::Csv => to_csv(&document),
+        OutputFormat::Tsv => to_tsv(&document),
+        OutputFormat::Md => to_markdown(&document, stem),
+    };
+
+    Ok((rendered, warnings))
+}
+
+/// Scannt einen Ordner rekursiv, parst alle passenden Dateien und gibt sie
+/// gesammelt im gewählten Format aus (JSON inkl. `id`, `normalized_id` und relativen `/`-Pfaden).
+fn parse_directory(
+    root: &Path,
+    format: OutputFormat,
+    explicit_profile: Option<&Path>,
+) -> Result<(String, Vec<String>), String> {
+    let resolved =
+        resolve_profile(explicit_profile, root, ".taxo").map_err(|err| err.to_string())?;
+    let mut warnings = Vec::new();
+    if let ResolvedProfile::SyntaxOnly { warning } = &resolved {
+        warnings.push(warning.clone());
+    }
+
+    let profile_ref = resolved.profile();
+    let extension = profile_ref.map_or(".taxo", |p| p.file_extension.as_str());
+    let scan = scan_directory(root, extension).map_err(|err| err.to_string())?;
+
+    for dup in &scan.duplicates {
+        let joined = dup
+            .paths
+            .iter()
+            .map(|p| normalize_relative_path(root, p))
+            .collect::<Vec<_>>()
+            .join(", ");
+        warnings.push(format!(
+            "Doppelter normalisierter Dateiname '{}' in: {joined}",
+            dup.normalized_name
+        ));
+    }
+
+    let mut documents = Vec::with_capacity(scan.files.len());
+    for file in scan.files {
+        let (document, doc_warnings) =
+            load_document_with_media(&file.path, profile_ref, Some(root))?;
+        warnings.extend(doc_warnings);
+
+        documents.push(CollectionDocument {
+            id: file.stem,
+            normalized_id: file.normalized_name,
+            path: normalize_relative_path(root, &file.path),
+            document,
+        });
+    }
+
+    let collection = CollectionExport {
+        profile: profile_ref.map(|p| p.name.clone()),
+        documents,
+    };
+
+    let rendered = match format {
+        OutputFormat::Json => serde_json::to_string_pretty(&collection)
+            .map_err(|err| format!("JSON-Serialisierung fehlgeschlagen: {err}"))?,
+        OutputFormat::Csv => collection_to_csv(&collection),
+        OutputFormat::Tsv => collection_to_tsv(&collection),
+        OutputFormat::Md => collection_to_markdown(&collection),
+    };
+
+    Ok((rendered, warnings))
+}
+
+/// Gemeinsamer Lader für Einzel- und Ordner-Export: liest eine Datei ein,
+/// ordnet Medien aus demselben Ordner zu und wendet Profil-Fallbacks an.
+fn load_document_with_media(
+    path: &Path,
+    profile_ref: Option<&Profile>,
+    relative_media_root: Option<&Path>,
+) -> Result<(GenericDocument, Vec<String>), String> {
     let content = fs::read_to_string(path).map_err(|err| {
         format!(
             "Datei '{}' konnte nicht gelesen werden: {err}",
@@ -133,22 +247,10 @@ fn parse_file(
         )
     })?;
 
-    let ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(|e| format!(".{e}"))
-        .unwrap_or_else(|| ".taxo".to_string());
-
-    let resolved = resolve_profile(explicit_profile, path, &ext).map_err(|err| err.to_string())?;
     let mut warnings = Vec::new();
-    if let ResolvedProfile::SyntaxOnly { warning } = &resolved {
-        warnings.push(warning.clone());
-    }
-
     let stem = path.file_stem().and_then(|s| s.to_str());
     if let Some(stem_str) = stem {
         let fallback_defaults = MediaMetadata::default();
-        let profile_ref = resolved.profile();
         let media_defaults = profile_ref.map_or(&fallback_defaults, |p| &p.media.defaults);
 
         let mut media_items =
@@ -183,18 +285,16 @@ fn parse_file(
             }
         }
 
+        if let Some(root) = relative_media_root {
+            for item in &mut media_items {
+                item.path = PathBuf::from(normalize_relative_path(root, &item.path));
+            }
+        }
+
         document.media = media_items;
     }
 
-    let rendered = match format {
-        OutputFormat::Json => serde_json::to_string_pretty(&document)
-            .map_err(|err| format!("JSON-Serialisierung fehlgeschlagen: {err}"))?,
-        OutputFormat::Csv => to_csv(&document),
-        OutputFormat::Tsv => to_tsv(&document),
-        OutputFormat::Md => to_markdown(&document, stem),
-    };
-
-    Ok((rendered, warnings))
+    Ok((document, warnings))
 }
 
 /// Erzeugt den ASCII-Stammbaum für einen Ordner und meldet die Anzahl erkannter Zyklen.

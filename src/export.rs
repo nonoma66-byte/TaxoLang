@@ -1,9 +1,51 @@
-//! Export-Formate (`csv`, `tsv`, `md`) und Grundgerüst-Generator (`taxo new`).
+//! Export-Formate (`json`, `csv`, `tsv`, `md`) und Grundgerüst-Generator (`taxo new`).
 
+use std::path::Path;
+
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::GenericDocument;
 use crate::ast::{Block, InlineNode};
+
+/// Ein einzelnes Dokument innerhalb eines Sammlungs-Exports (`taxo parse <ordner>`).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CollectionDocument {
+    /// Ursprünglicher Basisname ohne Dateiendung (z. B. `"Quercus_robur"`).
+    pub id: String,
+    /// Normalisierte ID für den toleranten Abgleich von `parent:`/`@`/`&`-Verweisen.
+    pub normalized_id: String,
+    /// Relativer Pfad zur Datei innerhalb des gescannten Ordners (immer mit `/`).
+    pub path: String,
+    /// Alle regulären Dokumentfelder (`meta`, `sections`, `media`) werden im JSON
+    /// direkt auf derselben Objektebene ausgegeben.
+    #[serde(flatten)]
+    pub document: GenericDocument,
+}
+
+/// Gesamtergebnis von `taxo parse <ordner>` für Sammlungs-Exporte.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct CollectionExport {
+    /// Name des aktiven Fachprofils (falls geladen).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
+    /// Alle geparsten Dokumente der Sammlung in deterministischer Reihenfolge.
+    pub documents: Vec<CollectionDocument>,
+}
+
+/// Erzeugt einen betriebssystemunabhängigen relativen Pfad mit `/`-Trennern
+/// (z. B. `"unterordner/Quercus_robur.taxo"`), ideal für Web- und GitHub-Pages-Exporte.
+pub fn normalize_relative_path(root: &Path, path: &Path) -> String {
+    let relative = path.strip_prefix(root).unwrap_or(path);
+    let mut parts = Vec::new();
+    for component in relative.components() {
+        let part = component.as_os_str().to_string_lossy();
+        if !part.is_empty() && part != "." {
+            parts.push(part.into_owned());
+        }
+    }
+    parts.join("/")
+}
 
 /// Exportiert alle extrahierten Sigil-Knoten eines Dokuments als RFC-4180-CSV.
 pub fn to_csv(doc: &GenericDocument) -> String {
@@ -15,76 +57,114 @@ pub fn to_tsv(doc: &GenericDocument) -> String {
     render_delimited(doc, '\t')
 }
 
+/// Exportiert alle extrahierten Sigil-Knoten einer Sammlung als RFC-4180-CSV
+/// mit vorangestellter `document`-Spalte.
+pub fn collection_to_csv(collection: &CollectionExport) -> String {
+    render_collection_delimited(collection, ',')
+}
+
+/// Exportiert alle extrahierten Sigil-Knoten einer Sammlung als TSV
+/// mit vorangestellter `document`-Spalte.
+pub fn collection_to_tsv(collection: &CollectionExport) -> String {
+    render_collection_delimited(collection, '\t')
+}
+
+/// Exportiert alle Dokumente einer Sammlung als zusammenhängendes Markdown,
+/// jeweils durch eine horizontale Trennlinie (`---`) getrennt.
+pub fn collection_to_markdown(collection: &CollectionExport) -> String {
+    collection
+        .documents
+        .iter()
+        .map(|entry| to_markdown(&entry.document, Some(&entry.id)))
+        .collect::<Vec<_>>()
+        .join("\n\n---\n\n")
+}
+
 fn render_delimited(doc: &GenericDocument, delimiter: char) -> String {
     let mut lines = Vec::new();
     lines.push(format_row(
         &["section", "type", "key", "value", "unit_or_kind"],
         delimiter,
     ));
+    append_delimited_rows(doc, None, delimiter, &mut lines);
+    lines.join("\n")
+}
 
+fn render_collection_delimited(collection: &CollectionExport, delimiter: char) -> String {
+    let mut lines = Vec::new();
+    lines.push(format_row(
+        &[
+            "document",
+            "section",
+            "type",
+            "key",
+            "value",
+            "unit_or_kind",
+        ],
+        delimiter,
+    ));
+    for entry in &collection.documents {
+        append_delimited_rows(&entry.document, Some(&entry.id), delimiter, &mut lines);
+    }
+    lines.join("\n")
+}
+
+fn append_delimited_rows(
+    doc: &GenericDocument,
+    doc_id: Option<&str>,
+    delimiter: char,
+    lines: &mut Vec<String>,
+) {
     for section in &doc.sections {
         let section_name = section.title.as_deref().unwrap_or("");
         for block in &section.blocks {
             for node in block.nodes() {
-                match node {
-                    InlineNode::Text { .. } => {}
-                    InlineNode::EntityRef { label, target } => {
-                        lines.push(format_row(
-                            &[
-                                section_name,
-                                "entity_ref",
-                                label,
-                                target.as_deref().unwrap_or(""),
-                                "",
-                            ],
-                            delimiter,
-                        ));
-                    }
-                    InlineNode::Alias { label, kind } => {
-                        lines.push(format_row(
-                            &[
-                                section_name,
-                                "alias",
-                                label,
-                                "",
-                                kind.as_deref().unwrap_or(""),
-                            ],
-                            delimiter,
-                        ));
-                    }
-                    InlineNode::Attribute { key, value, unit } => {
-                        lines.push(format_row(
-                            &[
-                                section_name,
-                                "attribute",
-                                key,
-                                value.as_deref().unwrap_or(""),
-                                unit.as_deref().unwrap_or(""),
-                            ],
-                            delimiter,
-                        ));
-                    }
+                let row: [&str; 5] = match node {
+                    InlineNode::Text { .. } => continue,
+                    InlineNode::EntityRef { label, target } => [
+                        section_name,
+                        "entity_ref",
+                        label,
+                        target.as_deref().unwrap_or(""),
+                        "",
+                    ],
+                    InlineNode::Alias { label, kind } => [
+                        section_name,
+                        "alias",
+                        label,
+                        "",
+                        kind.as_deref().unwrap_or(""),
+                    ],
+                    InlineNode::Attribute { key, value, unit } => [
+                        section_name,
+                        "attribute",
+                        key,
+                        value.as_deref().unwrap_or(""),
+                        unit.as_deref().unwrap_or(""),
+                    ],
                     InlineNode::Relation {
                         relation_type,
                         target,
-                    } => {
-                        lines.push(format_row(
-                            &[
-                                section_name,
-                                "relation",
-                                relation_type,
-                                target.as_deref().unwrap_or(""),
-                                "",
-                            ],
-                            delimiter,
-                        ));
-                    }
+                    } => [
+                        section_name,
+                        "relation",
+                        relation_type,
+                        target.as_deref().unwrap_or(""),
+                        "",
+                    ],
+                };
+
+                if let Some(id) = doc_id {
+                    lines.push(format_row(
+                        &[id, row[0], row[1], row[2], row[3], row[4]],
+                        delimiter,
+                    ));
+                } else {
+                    lines.push(format_row(&row, delimiter));
                 }
             }
         }
     }
-
-    lines.join("\n")
 }
 
 fn format_row(fields: &[&str], delimiter: char) -> String {
@@ -504,5 +584,69 @@ mod tests {
         assert_eq!(parsed_subsp.meta["rank"], "subsp");
         assert_eq!(parsed_subsp.meta["infra_rank"], "subsp.");
         assert_eq!(parsed_subsp.meta["infra_epithet"], "robur");
+    }
+
+    #[test]
+    fn normalizes_relative_paths_with_forward_slashes() {
+        let root = std::path::PathBuf::from("kosmos");
+        let nested = root.join("projekte").join("TaxoLang_Kern.taxo");
+        assert_eq!(
+            normalize_relative_path(&root, &nested),
+            "projekte/TaxoLang_Kern.taxo"
+        );
+
+        let top_level = root.join("Start.taxo");
+        assert_eq!(normalize_relative_path(&root, &top_level), "Start.taxo");
+    }
+
+    #[test]
+    fn serializes_collection_export_with_flattened_documents_and_formats() {
+        let doc1 = crate::parse_document(include_str!("../examples/Quercus_robur.taxo"))
+            .expect("Quercus_robur.taxo sollte parsebar sein");
+        let doc2 = crate::parse_document(include_str!("../examples/Haemanthus_albiflos.taxo"))
+            .expect("Haemanthus_albiflos.taxo sollte parsebar sein");
+
+        let collection = CollectionExport {
+            profile: Some("TaxoLang Biologie".to_string()),
+            documents: vec![
+                CollectionDocument {
+                    id: "Quercus_robur".to_string(),
+                    normalized_id: "quercus_robur".to_string(),
+                    path: "Quercus_robur.taxo".to_string(),
+                    document: doc1,
+                },
+                CollectionDocument {
+                    id: "Haemanthus_albiflos".to_string(),
+                    normalized_id: "haemanthus_albiflos".to_string(),
+                    path: "zimmer/Haemanthus_albiflos.taxo".to_string(),
+                    document: doc2,
+                },
+            ],
+        };
+
+        let json: Value = serde_json::to_value(&collection)
+            .expect("Sammlung sollte sich sauber als JSON serialisieren lassen");
+        assert_eq!(json["profile"], "TaxoLang Biologie");
+        assert_eq!(json["documents"].as_array().map(Vec::len), Some(2));
+        assert_eq!(json["documents"][0]["id"], "Quercus_robur");
+        assert_eq!(json["documents"][0]["normalized_id"], "quercus_robur");
+        assert_eq!(json["documents"][0]["meta"]["genus"], "Quercus");
+        assert_eq!(
+            json["documents"][1]["path"],
+            "zimmer/Haemanthus_albiflos.taxo"
+        );
+
+        let csv = collection_to_csv(&collection);
+        assert!(csv.starts_with("document,section,type,key,value,unit_or_kind\n"));
+        assert!(csv.contains("Quercus_robur,Beschreibung,entity_ref,Stieleiche,Quercus robur,"));
+        assert!(csv.contains("Haemanthus_albiflos,Kultur & Pflege,attribute,Temperatur,10-22,°C"));
+
+        let tsv = collection_to_tsv(&collection);
+        assert!(tsv.starts_with("document\tsection\ttype\tkey\tvalue\tunit_or_kind\n"));
+
+        let md = collection_to_markdown(&collection);
+        assert!(md.contains("# *Quercus robur* L. (1753)"));
+        assert!(md.contains("\n\n---\n\n"));
+        assert!(md.contains("# *Haemanthus albiflos* Jacq. (1797)"));
     }
 }
