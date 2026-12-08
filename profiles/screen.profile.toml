@@ -1,0 +1,53 @@
+# TaxoLang Profil: Screenmaschine (Präsentationen & Bühnen-Einblendungen)
+# Definiert das deklarative Datenmodell für lineare und nicht-lineare Vorträge.
+
+[profile]
+name = "screen"
+version = "0.1.0"
+spec_version = "0.1.1"
+description = "Profil für lineare und nicht-lineare Präsentationen in der Screenmaschine."
+file_extension = ".taxo"
+
+[taxonomy]
+hierarchy_field = "parent"
+multi_parent_field = "parents"
+kind_field = "kind"
+allowed_kinds = [
+    "title",        # Einstiegs- oder Kapitel-Einblendung
+    "slide",        # Reguläre Einblendung (Text, Bild, Kombination)
+    "cluster",      # Übergeordneter Themenknoten / Sternbild
+    "quote",        # Vollbild-Zitat / Kernaussage
+    "media",        # Bild-, Diagramm- oder Video-Fokus
+    "link",         # Externe URL / Live-Demo
+]
+
+[frontmatter]
+required = ["kind", "lang"]
+optional = [
+    "parent", "parents", "title", "subtitle",
+    "layout",       # z. B. "default", "split", "fullscreen", "quote"
+    "url",          # Externe Webseite
+    "url_mode",     # "embed" | "external"
+    "video",        # Externe Video-URL (YouTube, PeerTube, Vimeo)
+    "weight",       # Visuelle Gewichtung im Raum-Modus (1-5)
+    "coords",       # Optionale Fix-Koordinaten { x = 0.5, y = 0.3 }
+    "media",        # Bild-/Video-Metadaten (author, license, caption)
+]
+
+[sigils.names]
+qualifiers = ["short", "de", "en", "cue"]
+
+[sigils.traits]
+recommended = ["Dauer", "Thema", "Quelle", "Status"]
+
+[sigils.relations]
+allowed = [
+    "Naechste",     # Linearer Standard-Pfad ("Roter Faden")
+    "Vertieft",     # Spontaner Exkurs zu Details / Belegen
+    "Querverweis",  # Thematische Querverbindung im Wissensraum
+    "BautAuf",      # Logische oder historische Abfolge
+]
+
+[media]
+suffixes = ["default", "slide", "bg", "poster", "video", "diagram"]
+require_attribution = false

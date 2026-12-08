@@ -34,6 +34,7 @@ fn cli_parse_outputs_valid_json_for_all_examples() {
             "oil",
             "Olivenöl nativ extra",
         ),
+        ("examples/TaxoLang_Kern.taxo", "slide", "TaxoLang im Kern"),
     ];
 
     for (path, expected_meta, expected_text) in examples {
@@ -103,7 +104,7 @@ fn cli_parse_directory_exports_examples_collection_as_json() {
     let docs = parsed["documents"]
         .as_array()
         .expect("Sammlungs-JSON braucht Array 'documents'");
-    assert_eq!(docs.len(), 4);
+    assert_eq!(docs.len(), 5);
 
     let ids: Vec<&str> = docs.iter().filter_map(|doc| doc["id"].as_str()).collect();
     assert_eq!(
@@ -113,6 +114,7 @@ fn cli_parse_directory_exports_examples_collection_as_json() {
             "Haemanthus_albiflos",
             "Olivenoel_nativ_extra",
             "Quercus_robur",
+            "TaxoLang_Kern",
         ]
     );
 }

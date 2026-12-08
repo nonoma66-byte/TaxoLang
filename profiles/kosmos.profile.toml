@@ -1,0 +1,62 @@
+# TaxoLang Profil: Projekt-Kosmos (GitHub Pages & Evolutionskarte)
+# Beschreibt Software-Projekte, Werkzeuge, Ideen und gerichtete Entwicklungen.
+
+[profile]
+name = "kosmos"
+version = "0.1.0"
+spec_version = "0.1.1"
+description = "Profil für den interaktiven Projekt-Kosmos (Werkzeugfamilie, Protosterne, Polarstern & Sternbilder)."
+file_extension = ".taxo"
+
+[taxonomy]
+hierarchy_field = "parent"
+multi_parent_field = "parents"
+kind_field = "kind"
+allowed_kinds = [
+    "app",           # Desktop- oder Web-Anwendung
+    "cli",           # Kommandozeilen-Werkzeug
+    "format",        # Offenes Daten- oder Textformat
+    "library",       # Wiederverwendbare Bibliothek / Kernmodul
+    "concept",       # Idee / Protostern in Planung
+    "cluster",       # Übergeordnetes Themen-Sternbild
+    "about",         # Polarstern ("Über mich")
+    "constellation", # Sonder-Sternbild (z. B. Gemini)
+]
+
+[frontmatter]
+required = ["kind", "lang", "status"]
+optional = [
+    "parent",
+    "parents",
+    "title",
+    "subtitle",
+    "repo",         # GitHub-Repository (z. B. "nonoma66-byte/TaxoLang")
+    "homepage",     # Optionale Projekt-Webseite oder Demo-URL
+    "license",      # z. B. "MIT"
+    "year",         # Startjahr oder Zeitraum
+    "weight",       # Visuelle Gewichtung / Stern-Größe (1-5)
+    "coords",       # Optionale Fix-Koordinaten { x = 0.5, y = 0.5 }
+    "media",        # Optionale Screenshots / Grafiken
+]
+
+[frontmatter.fields]
+status = { type = "enum", values = ["aktiv", "prototyp", "idee", "archiviert"], required = true }
+
+[sigils.names]
+qualifiers = ["de", "en", "short", "syn"]
+
+[sigils.traits]
+recommended = ["Sprache", "Stack", "Plattform", "Meilenstein", "Fokus", "Prinzip"]
+
+[sigils.relations]
+allowed = [
+    "BautAuf",       # Direkte Weiterentwicklung / Nachfolger
+    "InspiriertVon", # Ideen-Ursprung
+    "LiefertDaten",  # Technischer Datenfluss
+    "Nutzt",         # Technische Abhängigkeit
+    "Begleitet",     # Gemeinsame Entwicklung (z. B. Sternbild Gemini -> Projekte)
+]
+
+[media]
+suffixes = ["default", "preview", "screenshot", "logo", "diagram"]
+require_attribution = false

@@ -705,4 +705,44 @@ mod tests {
             .expect_err("Fehlendes explizites Profil muss fehlschlagen");
         assert!(matches!(err, ProfileError::NotFound(_)));
     }
+
+    #[test]
+    fn loads_screen_and_kosmos_profiles_from_repository() {
+        let manifest_dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+
+        let screen = Profile::from_file(&manifest_dir.join("profiles/screen.profile.toml"))
+            .expect("screen.profile.toml muss gültig sein");
+        assert_eq!(screen.name, "screen");
+        assert_eq!(screen.file_extension, ".taxo");
+        assert!(screen.frontmatter.required_field_names().contains(&"kind"));
+        assert!(screen.frontmatter.required_field_names().contains(&"lang"));
+        assert!(screen.allowed_relations.contains(&"Naechste".to_string()));
+        assert!(screen.allowed_relations.contains(&"Vertieft".to_string()));
+
+        let kosmos = Profile::from_file(&manifest_dir.join("profiles/kosmos.profile.toml"))
+            .expect("kosmos.profile.toml muss gültig sein");
+        assert_eq!(kosmos.name, "kosmos");
+        assert_eq!(kosmos.file_extension, ".taxo");
+        assert!(
+            kosmos
+                .frontmatter
+                .required_field_names()
+                .contains(&"status")
+        );
+        assert_eq!(
+            kosmos
+                .frontmatter
+                .fields
+                .get("status")
+                .map(|f| f.values.clone()),
+            Some(vec![
+                "aktiv".to_string(),
+                "prototyp".to_string(),
+                "idee".to_string(),
+                "archiviert".to_string(),
+            ])
+        );
+        assert!(kosmos.allowed_relations.contains(&"BautAuf".to_string()));
+        assert!(kosmos.allowed_relations.contains(&"Begleitet".to_string()));
+    }
 }

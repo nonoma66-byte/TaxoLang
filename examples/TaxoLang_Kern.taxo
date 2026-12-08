@@ -1,0 +1,21 @@
+---
+kind: slide
+lang: de
+parent: Grundlagen
+title: TaxoLang im Kern
+layout: split
+media:
+  slide:
+    author: "Sven Hertel"
+    license: "CC-BY-SA 4.0"
+---
+
+-- Referenzbeispiel für das Screenmaschine-Profil (profiles/screen.profile.toml)
+
+== Kernaussage ==
+Reiner UTF-8-Klartext ohne Layout-Ballast – auch in 50 Jahren noch ohne Spezialsoftware lesbar (#Thema{Langzeitstabilität}, #Status{v0.1.1}).
+
+&Naechste{Buehnen_Themes}
+&Vertieft{Profil_Kaskade}
+
+> Regie: Kurz wirken lassen, bevor das nächste Beispiel eingeblendet wird.

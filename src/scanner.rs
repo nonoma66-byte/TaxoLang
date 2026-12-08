@@ -366,7 +366,7 @@ mod tests {
             scan_directory(&examples_dir, ".taxo").expect("examples/-Ordner sollte scanbar sein");
 
         assert!(!result.has_duplicates());
-        assert_eq!(result.files.len(), 4);
+        assert_eq!(result.files.len(), 5);
 
         let names: Vec<&str> = result
             .files
@@ -380,6 +380,7 @@ mod tests {
                 "haemanthus_albiflos",
                 "olivenoel_nativ_extra",
                 "quercus_robur",
+                "taxolang_kern",
             ]
         );
     }
