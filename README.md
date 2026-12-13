@@ -113,14 +113,14 @@ Für grafische Python-Apps (z. B. **SchreibmaschinePY** und **Kochmaschine**) li
  * **Windows (`x86_64-pc-windows-msvc`):** `taxo-x86_64-pc-windows-msvc.zip`
  * **Prüfsummen:** `SHA256SUMS.txt`
 
-Ein Release wird automatisch beim Push eines Versions-Tags (`v*`, z. B. `git tag v0.1.1 && git push origin v0.1.1`) erzeugt – oder manuell im Tab **Actions → Release → Run workflow** für einen bestehenden Tag angestoßen. *(Idee für später: bei Bedarf `aarch64-unknown-linux-musl` für ARM-Systeme/Raspberry Pi in der Build-Matrix ergänzen.)*
+Ein Release wird automatisch beim Push eines Versions-Tags (`v*`, z. B. `git tag v0.2.0 && git push origin v0.2.0`) erzeugt – oder manuell im Tab **Actions → Release → Run workflow** für einen bestehenden Tag angestoßen. *(Idee für später: bei Bedarf `aarch64-unknown-linux-musl` für ARM-Systeme/Raspberry Pi in der Build-Matrix ergänzen.)*
 
 **Einbindung in einem eigenen GitHub-Pages-Workflow (z. B. Projekt-Kosmos):**
 
 ```yaml
 - name: TaxoLang CLI (statisches Linux-Binary) laden
   run: |
-    curl -sSL https://github.com/nonoma66-byte/TaxoLang/releases/download/v0.1.1/taxo-x86_64-unknown-linux-musl.tar.gz \
+    curl -sSL https://github.com/nonoma66-byte/TaxoLang/releases/download/v0.2.0/taxo-x86_64-unknown-linux-musl.tar.gz \
       | tar -xz
     chmod +x taxo
     sudo mv taxo /usr/local/bin/taxo
@@ -129,6 +129,7 @@ Ein Release wird automatisch beim Push eines Versions-Tags (`v*`, z. B. `git tag
 
 ## 📚 Dokumentation
  * [`CONSTITUTION.md`](CONSTITUTION.md) – Unverrückbare Grundprinzipien des Projekts
+ * [`CHANGELOG.md`](CHANGELOG.md) – Versionshistorie & Release-Notes
  * [`docs/SPEC.md`](docs/SPEC.md) – Vollständige Spezifikation v0.2.0 (Core-Standard, Nebenformate & Biologie-Profil)
  * [`docs/PLAN.md`](docs/PLAN.md) – Technischer Architektur-Plan (Rust-Core, CLI, PyO3)
  * [`docs/TASKS.md`](docs/TASKS.md) – Roadmap & Arbeitspakete (v0.1 & v0.2 abgeschlossen)
