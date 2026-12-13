@@ -9,7 +9,7 @@ use taxo::export::{
     collection_to_tsv, generate_new_template, normalize_relative_path, sanitize_filename, to_csv,
     to_markdown, to_tsv,
 };
-use taxo::media::{MediaMetadata, find_media_for_document};
+use taxo::media::{MediaMetadata, execute_add_image, find_media_for_document, plan_add_image};
 use taxo::profile::{
     Profile, ResolvedProfile, builtin_profiles, find_builtin_profile, resolve_profile,
 };
@@ -17,7 +17,12 @@ use taxo::scanner::scan_directory;
 
 /// Kommandozeilen-Oberfläche für TaxoLang.
 #[derive(Debug, Parser)]
-#[command(name = "taxo", version, about)]
+#[command(
+    name = "taxo",
+    version,
+    about,
+    after_help = "developed by Gemini and an Human"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -38,6 +43,13 @@ enum TreeFormat {
     Ascii,
     Json,
     Mermaid,
+}
+
+/// Unterstützte Ausgabeformate für `taxo add-image`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum AddImageFormat {
+    Text,
+    Json,
 }
 
 #[derive(Debug, Subcommand)]
@@ -93,6 +105,43 @@ enum Commands {
         /// Erlaubt das Überschreiben einer bestehenden Zieldatei bei `--output`.
         #[arg(long)]
         force: bool,
+    },
+    /// Plant oder kopiert/verschiebt ein Bild passend zu einem Dokument und erzeugt das YAML-Schnipsel.
+    AddImage {
+        /// Pfad zum bestehenden TaxoLang-Dokument (z. B. examples/Quercus_robur.taxo).
+        document: PathBuf,
+        /// Pfad zur Quell-Bilddatei (z. B. IMG_1234.JPG).
+        image: PathBuf,
+        /// Semantisches Bild-Suffix (z. B. habitus, blossom, preview).
+        #[arg(short, long)]
+        suffix: String,
+        /// Optionaler Urheber für das YAML-Schnipsel.
+        #[arg(long)]
+        author: Option<String>,
+        /// Optionale Lizenz (z. B. "CC-BY-SA 4.0").
+        #[arg(long)]
+        license: Option<String>,
+        /// Optionales Aufnahmedatum (z. B. "2026-05-12").
+        #[arg(long)]
+        date: Option<String>,
+        /// Optionale Quelle (z. B. URL oder "Eigene Aufnahme").
+        #[arg(long)]
+        source: Option<String>,
+        /// Optionale Bildunterschrift.
+        #[arg(long)]
+        caption: Option<String>,
+        /// Kopiert die Bilddatei tatsächlich an den berechneten Zielpfad.
+        #[arg(long, conflicts_with = "move_file")]
+        copy: bool,
+        /// Verschiebt die Bilddatei tatsächlich an den berechneten Zielpfad.
+        #[arg(long = "move", conflicts_with = "copy")]
+        move_file: bool,
+        /// Ausgabeformat: text (YAML-Schnipsel) oder json (vollständiger AddImagePlan).
+        #[arg(short, long, value_enum, default_value_t = AddImageFormat::Text)]
+        format: AddImageFormat,
+        /// Optionales explizites Fachprofil (`.profile.toml`) zur Suffix-Prüfung.
+        #[arg(long)]
+        profile: Option<PathBuf>,
     },
 }
 
@@ -153,6 +202,38 @@ fn main() -> ExitCode {
             output,
             force,
         } => run_init(profile.as_deref(), list, output.as_deref(), force),
+        Commands::AddImage {
+            document,
+            image,
+            suffix,
+            author,
+            license,
+            date,
+            source,
+            caption,
+            copy,
+            move_file,
+            format,
+            profile,
+        } => {
+            let metadata = MediaMetadata {
+                author,
+                license,
+                date,
+                source,
+                caption,
+            };
+            run_add_image(
+                &document,
+                &image,
+                &suffix,
+                &metadata,
+                copy,
+                move_file,
+                format,
+                profile.as_deref(),
+            )
+        }
     }
 }
 
@@ -486,6 +567,96 @@ fn run_init(
     }
 }
 
+/// Führt `taxo add-image` aus: plant Zielpfad + nächste freie Suffix-Nummer + YAML-Schnipsel
+/// und kopiert/verschiebt die Bilddatei auf expliziten Wunsch (`--copy` / `--move`).
+#[allow(clippy::too_many_arguments)]
+fn run_add_image(
+    document: &Path,
+    image: &Path,
+    suffix: &str,
+    metadata: &MediaMetadata,
+    copy: bool,
+    move_file: bool,
+    format: AddImageFormat,
+    explicit_profile: Option<&Path>,
+) -> ExitCode {
+    let ext = document
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| format!(".{e}"))
+        .unwrap_or_else(|| ".taxo".to_string());
+
+    let resolved_profile = match resolve_profile(explicit_profile, document, &ext) {
+        Ok(res) => res,
+        Err(err) => {
+            eprintln!("Fehler: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    if let ResolvedProfile::SyntaxOnly { warning } = &resolved_profile {
+        eprintln!("Hinweis: {warning}");
+    }
+
+    let plan = match plan_add_image(document, image, suffix, metadata) {
+        Ok(plan) => plan,
+        Err(err) => {
+            eprintln!("Fehler: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    if let Some(profile) = resolved_profile.profile()
+        && !profile.media.allowed_suffixes.is_empty()
+        && !profile
+            .media
+            .allowed_suffixes
+            .iter()
+            .any(|allowed| allowed.eq_ignore_ascii_case(&plan.suffix))
+    {
+        eprintln!(
+            "Warnung: Suffix '{}' ist im Profil '{}' nicht in allowed_suffixes ({}) gelistet.",
+            plan.suffix,
+            profile.name,
+            profile.media.allowed_suffixes.join(", ")
+        );
+    }
+
+    if copy || move_file {
+        if let Err(err) = execute_add_image(&plan, move_file) {
+            eprintln!("Fehler: {err}");
+            return ExitCode::FAILURE;
+        }
+        let action = if move_file { "verschoben" } else { "kopiert" };
+        eprintln!(
+            "Hinweis: Bild nach '{}' {action}.",
+            plan.target_path.display()
+        );
+    } else {
+        eprintln!(
+            "Hinweis (Plan-Modus, unverändert): Zieldatei wäre '{}'. Nutze --copy oder --move zum Ausführen.",
+            plan.target_path.display()
+        );
+    }
+
+    match format {
+        AddImageFormat::Text => {
+            print!("{}", plan.yaml_snippet);
+            ExitCode::SUCCESS
+        }
+        AddImageFormat::Json => match serde_json::to_string_pretty(&plan) {
+            Ok(json) => {
+                println!("{json}");
+                ExitCode::SUCCESS
+            }
+            Err(err) => {
+                eprintln!("Fehler: JSON-Serialisierung fehlgeschlagen: {err}");
+                ExitCode::FAILURE
+            }
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -664,6 +835,46 @@ mod tests {
                 assert!(force);
             }
             _ => panic!("Erwartete Init-Subcommand"),
+        }
+    }
+
+    #[test]
+    fn parses_add_image_subcommand() {
+        let cli = Cli::try_parse_from([
+            "taxo",
+            "add-image",
+            "examples/Quercus_robur.taxo",
+            "foto.jpg",
+            "--suffix",
+            "blossom",
+            "--author",
+            "Max Mustermann",
+            "--copy",
+            "--format",
+            "json",
+        ])
+        .expect("add-image-Aufruf sollte gültig sein");
+
+        match cli.command {
+            Commands::AddImage {
+                document,
+                image,
+                suffix,
+                author,
+                copy,
+                move_file,
+                format,
+                ..
+            } => {
+                assert_eq!(document, PathBuf::from("examples/Quercus_robur.taxo"));
+                assert_eq!(image, PathBuf::from("foto.jpg"));
+                assert_eq!(suffix, "blossom");
+                assert_eq!(author.as_deref(), Some("Max Mustermann"));
+                assert!(copy);
+                assert!(!move_file);
+                assert_eq!(format, AddImageFormat::Json);
+            }
+            _ => panic!("Erwartete AddImage-Subcommand"),
         }
     }
 }

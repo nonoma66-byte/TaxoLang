@@ -34,7 +34,7 @@ Jeder Task ist ein kleiner, eigenständig testbarer vertikaler Schnitt. Der näc
 - [x] **T4.3:** `taxo init <profil>` (`--list`, optional Ausgabe auf `stdout` oder gezielt als `.profile.toml` ohne Überschreiben) für alle eingebetteten Standardprofile (`biologie`, `warenkunde`, `screen`, `kosmos`).
 
 ### Phase 5: Schreib-Helfer & Nebenformate
-- [ ] **T5.1:** `add-image`-Kernlogik (Dateiname normalisieren, nächste freie Suffix-Nummer ermitteln, YAML-Schnipsel erzeugen) + CLI-Unterbefehl `taxo add-image` (wiederverwendbar per CLI und später `PyO3`).
+- [x] **T5.1:** `add-image`-Kernlogik (Dateiname normalisieren, nächste freie Suffix-Nummer ermitteln, YAML-Schnipsel erzeugen) + CLI-Unterbefehl `taxo add-image` (wiederverwendbar per CLI und später `PyO3`).
 - [ ] **T5.2:** Nebenformate `.taxo.list` und `.taxo.inv` – zuerst in `docs/SPEC.md` definieren, dann generischen Parser und Tests ergänzen.
 
 ### Phase 6: Python-Anbindung (für SchreibmaschinePY & Kochmaschine)

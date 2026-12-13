@@ -5,6 +5,7 @@
 //! (EXIF/IPTC/XMP) aus Bildern gelesen. Alle Bildmetadaten stammen ausschließlich
 //! aus der `.profile.toml` und dem YAML-Frontmatter (`media:`).
 
+use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -313,6 +314,309 @@ pub fn find_media_for_document(
     Ok(items)
 }
 
+/// Fehler beim Planen oder Ausführen von `add-image`.
+#[derive(Debug)]
+pub enum AddImageError {
+    /// Die angegebene `.taxo`-Zieldatei existiert nicht oder ist keine reguläre Datei.
+    DocumentNotFound(PathBuf),
+    /// Die angegebene Quell-Bilddatei existiert nicht oder ist keine reguläre Datei.
+    SourceNotFound(PathBuf),
+    /// Die Quell-Bilddatei hat keine unterstützte Bild-Dateiendung.
+    UnsupportedExtension(PathBuf),
+    /// Das angegebene Bild-Suffix ist leer oder rein numerisch.
+    InvalidSuffix(String),
+    /// Der berechnete Zielpfad existiert bereits und wird nicht überschrieben.
+    TargetAlreadyExists(PathBuf),
+    /// Dateisystemfehler beim Scannen, Kopieren oder Verschieben.
+    Io { path: PathBuf, source: io::Error },
+}
+
+impl fmt::Display for AddImageError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::DocumentNotFound(path) => {
+                write!(f, "Zieldokument '{}' wurde nicht gefunden", path.display())
+            }
+            Self::SourceNotFound(path) => {
+                write!(
+                    f,
+                    "Quell-Bilddatei '{}' wurde nicht gefunden",
+                    path.display()
+                )
+            }
+            Self::UnsupportedExtension(path) => write!(
+                f,
+                "Datei '{}' hat keine unterstützte Bild-Endung (erlaubt: {})",
+                path.display(),
+                IMAGE_EXTENSIONS.join(", ")
+            ),
+            Self::InvalidSuffix(raw) => write!(
+                f,
+                "Ungültiges Bild-Suffix '{raw}' (darf nicht leer oder rein numerisch sein)"
+            ),
+            Self::TargetAlreadyExists(path) => write!(
+                f,
+                "Zieldatei '{}' existiert bereits und wird nicht überschrieben",
+                path.display()
+            ),
+            Self::Io { path, source } => {
+                write!(f, "Dateisystemfehler bei '{}': {source}", path.display())
+            }
+        }
+    }
+}
+
+impl std::error::Error for AddImageError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io { source, .. } => Some(source),
+            _ => None,
+        }
+    }
+}
+
+/// Vollständiger Plan zum Hinzufügen einer Bilddatei zu einem TaxoLang-Dokument.
+///
+/// Wiederverwendbar in der CLI (`taxo add-image`) und in künftigen `PyO3`-Bindings
+/// für grafische Apps (z. B. SchreibmaschinePY oder Kochmaschine).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AddImagePlan {
+    /// Pfad zur Quell-Bilddatei.
+    pub source_path: PathBuf,
+    /// Berechneter Zielpfad im selben Ordner wie das Dokument.
+    pub target_path: PathBuf,
+    /// Berechneter Ziel-Dateiname (`<basis>.<suffix>[.<nummer>].<ext>`).
+    pub target_file_name: String,
+    /// Strikt normalisiertes Bild-Suffix in ASCII-Kleinschreibung.
+    pub suffix: String,
+    /// Optionale laufende Nummer (`None` für das erste Bild dieses Suffixes).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub number: Option<u32>,
+    /// Schlüssel im `media:`-Frontmatter (`<suffix>` oder `<suffix>.<nummer>`).
+    pub media_key: String,
+    /// Normalisierte Dateiendung in Kleinschreibung (z. B. `"jpg"`).
+    pub extension: String,
+    /// Fertiges YAML-Schnipsel zum Einfügen in den Frontmatter-Block `media:`.
+    pub yaml_snippet: String,
+}
+
+/// Normalisiert ein Bild-Suffix strikt nach Postel's Law (ASCII-Kleinschreibung,
+/// Umlaute transliteriert, keine Punkte oder Sonderzeichen).
+pub fn sanitize_suffix(raw: &str) -> Result<String, AddImageError> {
+    let mut out = String::new();
+    let mut last_was_sep = false;
+
+    for ch in raw.trim().chars() {
+        let replacement = match ch {
+            'ä' | 'Ä' => Some("ae"),
+            'ö' | 'Ö' => Some("oe"),
+            'ü' | 'Ü' => Some("ue"),
+            'ß' => Some("ss"),
+            _ => None,
+        };
+
+        if let Some(translit) = replacement {
+            out.push_str(translit);
+            last_was_sep = false;
+        } else if ch.is_ascii_alphanumeric() {
+            out.push(ch.to_ascii_lowercase());
+            last_was_sep = false;
+        } else if matches!(ch, ' ' | '-' | '_' | '.' | '/') && !out.is_empty() && !last_was_sep {
+            out.push('_');
+            last_was_sep = true;
+        }
+    }
+
+    let cleaned = out.trim_matches('_').to_string();
+    if cleaned.is_empty() || cleaned.chars().all(|c| c.is_ascii_digit()) {
+        return Err(AddImageError::InvalidSuffix(raw.to_string()));
+    }
+
+    Ok(cleaned)
+}
+
+/// Plant schreibfrei das Hinzufügen einer Bilddatei zu einem bestehenden Dokument:
+/// normalisiert Suffix und Endung, ermittelt die nächste freie Suffix-Nummer im
+/// Zielordner und generiert ein fertiges YAML-Schnipsel.
+pub fn plan_add_image(
+    document_path: &Path,
+    source_image: &Path,
+    suffix: &str,
+    metadata: &MediaMetadata,
+) -> Result<AddImagePlan, AddImageError> {
+    if !document_path.is_file() {
+        return Err(AddImageError::DocumentNotFound(document_path.to_path_buf()));
+    }
+    if !source_image.is_file() {
+        return Err(AddImageError::SourceNotFound(source_image.to_path_buf()));
+    }
+
+    let document_stem = document_path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| AddImageError::DocumentNotFound(document_path.to_path_buf()))?;
+
+    let ext_raw = source_image
+        .extension()
+        .and_then(|e| e.to_str())
+        .ok_or_else(|| AddImageError::UnsupportedExtension(source_image.to_path_buf()))?;
+    if !is_image_extension(ext_raw) {
+        return Err(AddImageError::UnsupportedExtension(
+            source_image.to_path_buf(),
+        ));
+    }
+    let extension = ext_raw.to_ascii_lowercase();
+    let normalized_suffix = sanitize_suffix(suffix)?;
+
+    let parent_dir = match document_path.parent() {
+        Some(dir) if !dir.as_os_str().is_empty() => dir,
+        _ => Path::new("."),
+    };
+
+    let target_normalized_base = normalize_stem(document_stem);
+    let mut has_existing_for_suffix = false;
+    let mut max_number = 0u32;
+
+    for entry_result in fs::read_dir(parent_dir).map_err(|source| AddImageError::Io {
+        path: parent_dir.to_path_buf(),
+        source,
+    })? {
+        let entry = entry_result.map_err(|source| AddImageError::Io {
+            path: parent_dir.to_path_buf(),
+            source,
+        })?;
+        let file_type = entry.file_type().map_err(|source| AddImageError::Io {
+            path: entry.path(),
+            source,
+        })?;
+        if !file_type.is_file() {
+            continue;
+        }
+        let file_name = entry.file_name();
+        let Some(name_str) = file_name.to_str() else {
+            continue;
+        };
+        let Some(parsed) = parse_media_filename(name_str) else {
+            continue;
+        };
+        if parsed.normalized_base == target_normalized_base && parsed.suffix == normalized_suffix {
+            has_existing_for_suffix = true;
+            if let Some(num) = parsed.number {
+                max_number = max_number.max(num);
+            }
+        }
+    }
+
+    let mut number = if has_existing_for_suffix {
+        Some(max_number.saturating_add(1))
+    } else {
+        None
+    };
+
+    // Zusätzlicher Kollisionsschutz gegen bereits vorhandene Zieldateien.
+    let (target_file_name, target_path) = loop {
+        let candidate_name = match number {
+            Some(n) => format!("{document_stem}.{normalized_suffix}.{n}.{extension}"),
+            None => format!("{document_stem}.{normalized_suffix}.{extension}"),
+        };
+        let candidate_path = parent_dir.join(&candidate_name);
+        if !candidate_path.exists() {
+            break (candidate_name, candidate_path);
+        }
+        number = Some(number.unwrap_or(0).saturating_add(1));
+    };
+
+    let media_key = match number {
+        Some(n) => format!("{normalized_suffix}.{n}"),
+        None => normalized_suffix.clone(),
+    };
+
+    let yaml_snippet = render_media_yaml_snippet(&media_key, metadata);
+
+    Ok(AddImagePlan {
+        source_path: source_image.to_path_buf(),
+        target_path,
+        target_file_name,
+        suffix: normalized_suffix,
+        number,
+        media_key,
+        extension,
+        yaml_snippet,
+    })
+}
+
+/// Führt einen zuvor berechneten [`AddImagePlan`] aus (kopiert standardmäßig oder
+/// verschiebt bei `move_file == true`, inklusive Laufwerks-Fallback bei `rename`).
+pub fn execute_add_image(plan: &AddImagePlan, move_file: bool) -> Result<(), AddImageError> {
+    if !plan.source_path.is_file() {
+        return Err(AddImageError::SourceNotFound(plan.source_path.clone()));
+    }
+    if plan.target_path.exists() {
+        return Err(AddImageError::TargetAlreadyExists(plan.target_path.clone()));
+    }
+
+    if move_file {
+        if fs::rename(&plan.source_path, &plan.target_path).is_err() {
+            // Fallback für laufwerksübergreifendes Verschieben (z. B. C: -> D: unter Windows).
+            fs::copy(&plan.source_path, &plan.target_path).map_err(|source| AddImageError::Io {
+                path: plan.target_path.clone(),
+                source,
+            })?;
+            fs::remove_file(&plan.source_path).map_err(|source| AddImageError::Io {
+                path: plan.source_path.clone(),
+                source,
+            })?;
+        }
+    } else {
+        fs::copy(&plan.source_path, &plan.target_path).map_err(|source| AddImageError::Io {
+            path: plan.target_path.clone(),
+            source,
+        })?;
+    }
+
+    Ok(())
+}
+
+/// Erzeugt ein gebrauchsfertiges YAML-Schnipsel für den `media:`-Abschnitt im Frontmatter.
+pub fn render_media_yaml_snippet(media_key: &str, metadata: &MediaMetadata) -> String {
+    let mut lines = vec!["media:".to_string(), format!("  {media_key}:")];
+
+    let fields = [
+        ("author", metadata.author.as_deref()),
+        ("license", metadata.license.as_deref()),
+        ("date", metadata.date.as_deref()),
+        ("source", metadata.source.as_deref()),
+        ("caption", metadata.caption.as_deref()),
+    ];
+
+    let mut wrote_any = false;
+    for (name, value) in fields {
+        if let Some(val) = value.filter(|v| !v.trim().is_empty()) {
+            lines.push(format!(
+                "    {name}: \"{}\"",
+                escape_yaml_double_quoted(val)
+            ));
+            wrote_any = true;
+        }
+    }
+
+    if !wrote_any {
+        lines.push("    author: \"\"".to_string());
+        lines.push("    license: \"\"".to_string());
+        lines.push("    caption: \"\"".to_string());
+    }
+
+    format!("{}\n", lines.join("\n"))
+}
+
+fn escape_yaml_double_quoted(value: &str) -> String {
+    value
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace(['\r', '\n'], " ")
+}
+
 fn get_case_insensitive<'a>(
     map: &'a serde_json::Map<String, Value>,
     target_key: &str,
@@ -500,5 +804,98 @@ mod tests {
         );
         assert_eq!(items[1].metadata.author.as_deref(), Some("Max Mustermann"));
         assert_eq!(items[2].metadata.date.as_deref(), Some("2026-05-12"));
+    }
+
+    #[test]
+    fn sanitizes_suffixes_strictly_and_rejects_invalid_ones() {
+        assert_eq!(sanitize_suffix("Habitus").unwrap(), "habitus");
+        assert_eq!(sanitize_suffix("Blüte / Detail").unwrap(), "bluete_detail");
+        assert_eq!(sanitize_suffix("  f.1 ").unwrap(), "f_1");
+
+        assert!(matches!(
+            sanitize_suffix(""),
+            Err(AddImageError::InvalidSuffix(_))
+        ));
+        assert!(matches!(
+            sanitize_suffix("123"),
+            Err(AddImageError::InvalidSuffix(_))
+        ));
+        assert!(matches!(
+            sanitize_suffix("..."),
+            Err(AddImageError::InvalidSuffix(_))
+        ));
+    }
+
+    #[test]
+    fn plans_first_and_subsequent_numbered_images_with_valid_yaml() {
+        let tmp = TempDir::new("add_image_plan");
+        let doc_path = tmp.create_file(
+            "Quercus_robur_subsp._robur.taxo",
+            "---\nrank: species\n---\n",
+        );
+        let src_jpg = tmp.create_file("eingang/IMG_001.JPG", "fake-jpg");
+        let src_png = tmp.create_file("eingang/IMG_002.PNG", "fake-png");
+
+        // 1. Erstes Bild für Suffix "blossom": keine Nummer nötig.
+        let meta = MediaMetadata {
+            author: Some("Max Mustermann".into()),
+            license: Some("CC-BY-SA 4.0".into()),
+            date: Some("2026-05-12".into()),
+            source: None,
+            caption: Some("Frühjahrsblüte \"nah\"".into()),
+        };
+        let plan1 = plan_add_image(&doc_path, &src_jpg, "Blossom", &meta)
+            .expect("Plan für erstes Bild sollte klappen");
+        assert_eq!(
+            plan1.target_file_name,
+            "Quercus_robur_subsp._robur.blossom.jpg"
+        );
+        assert_eq!(plan1.number, None);
+        assert_eq!(plan1.media_key, "blossom");
+        assert_eq!(plan1.extension, "jpg");
+
+        // YAML-Schnipsel muss als gültiges YAML-Mapping parsbar sein.
+        let yaml_val: Value =
+            serde_yaml::from_str(&plan1.yaml_snippet).expect("YAML-Schnipsel muss gültig sein");
+        assert_eq!(yaml_val["media"]["blossom"]["author"], "Max Mustermann");
+        assert_eq!(
+            yaml_val["media"]["blossom"]["caption"],
+            "Frühjahrsblüte \"nah\""
+        );
+
+        // Nach dem Ausführen (--copy) existiert das erste Bild auf der Platte.
+        execute_add_image(&plan1, false).expect("Kopieren sollte klappen");
+        assert!(plan1.target_path.is_file());
+        assert!(src_jpg.is_file());
+
+        // 2. Zweites Bild für dasselbe Suffix -> automatisch Nummer 1.
+        let plan2 = plan_add_image(&doc_path, &src_png, "blossom", &MediaMetadata::default())
+            .expect("Plan für zweites Bild sollte klappen");
+        assert_eq!(
+            plan2.target_file_name,
+            "Quercus_robur_subsp._robur.blossom.1.png"
+        );
+        assert_eq!(plan2.number, Some(1));
+        assert_eq!(plan2.media_key, "blossom.1");
+
+        // 3. Existiert bereits .blossom.1 und .blossom.3 -> nächste freie Nummer ist 4.
+        tmp.create_file("Quercus_robur_subsp._robur.blossom.3.webp", "fake-webp");
+        let plan3 = plan_add_image(&doc_path, &src_png, "blossom", &MediaMetadata::default())
+            .expect("Plan für weiteres Bild sollte klappen");
+        assert_eq!(
+            plan3.target_file_name,
+            "Quercus_robur_subsp._robur.blossom.4.png"
+        );
+        assert_eq!(plan3.number, Some(4));
+
+        // 4. Verschieben entfernt die Quelldatei und verhindert Überschreiben.
+        execute_add_image(&plan3, true).expect("Verschieben sollte klappen");
+        assert!(plan3.target_path.is_file());
+        assert!(!src_png.exists());
+
+        assert!(matches!(
+            execute_add_image(&plan1, false),
+            Err(AddImageError::TargetAlreadyExists(_))
+        ));
     }
 }

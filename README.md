@@ -79,8 +79,9 @@ TaxoLang folgt dem Spec-Driven-Development-Prinzip und besteht aus einem schlank
 * **`taxo tree <ordner> [--format ascii|json|mermaid] [--profile <pfad>]`** – Baut den taxonomischen Stammbaum bzw. Graph über `parent:`/`parents:` als ASCII-Baum, redundanzfreies Graph-JSON oder Mermaid-Flowchart auf.
 * **`taxo new "<Name>"`** – Generiert ein sauberes `.taxo`-Grundgerüst auf `stdout` (inkl. vorgeschlagenem Dateinamen auf `stderr`).
 * **`taxo init [--list] [<profil>] [-o <pfad>] [--force]`** – Listet alle eingebetteten Standardprofile auf, gibt eines auf `stdout` aus oder schreibt es gezielt als `.profile.toml` (ohne bestehende Dateien stillschweigend zu überschreiben).
+* **`taxo add-image <dokument> <bild> -s <suffix> [--copy | --move] [--format text|json]`** – Normalisiert Suffix & Dateinamen, ermittelt die nächste freie Nummer und erzeugt das fertige YAML-Schnipsel (standardmäßig schreibfrei im Plan-Modus).
 
-Standardmäßig arbeiten alle Befehle **schreibfrei** nach Unix-Philosophie (`stdout` für Nutzdaten, `stderr` für Hinweise/Warnungen); `taxo init` schreibt nur bei explizitem `-o`/`--output`.
+Standardmäßig arbeiten alle Befehle **schreibfrei** nach Unix-Philosophie (`stdout` für Nutzdaten, `stderr` für Hinweise/Warnungen); `taxo init` schreibt nur mit `-o`/`--output`, `taxo add-image` nur mit `--copy` oder `--move`. Mit `taxo --help` (bzw. `taxo <befehl> --help`) ist jederzeit eine eingebaute Übersicht abrufbar.
 
 ---
 

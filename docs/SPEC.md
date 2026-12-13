@@ -68,6 +68,14 @@ Das aktive Fachprofil wird in dieser Reihenfolge gesucht:
 - `taxo init <profil>`: Gibt das gewählte Profil (case-insensitive) schreibfrei auf `stdout` aus (z. B. zur Weiterleitung per `> .profile.toml`).
 - `taxo init <profil> -o <pfad> [--force]`: Schreibt das Profil in die angegebene Zieldatei (zeigt `<pfad>` auf einen bestehenden Ordner, wird `<pfad>/.profile.toml` verwendet). Bestehende Dateien werden ohne `--force` niemals überschrieben.
 
+### Bilder planen und hinzufügen (`taxo add-image`)
+`taxo add-image <dokument> <bild> --suffix <suffix> [--copy | --move] [--format text|json] [--profile <pfad>]` unterstützt das konsistente Anlegen von Mediendateien nach der Medien-Konvention `<basisname>.<suffix>[.<nummer>].<ext>`:
+- **Suffix-Normalisierung:** Das Suffix wird strikt auf ASCII-Kleinschreibung normalisiert (Umlaute transliteriert, keine Punkte).
+- **Automatische Nummerierung:** Im Ordner der Zieldatei werden vorhandene Bilder desselben Basisnamens und Suffixes ermittelt. Existiert noch kein Bild mit diesem Suffix, entfällt die Nummer (`<basis>.<suffix>.<ext>`); existieren bereits Bilder, wird die nächste freie laufende Nummer ab `1` gewählt (`<basis>.<suffix>.1.<ext>`, `2`, …).
+- **YAML-Schnipsel:** Erzeugt ein gebrauchsfertiges `media:`-Fragment für das Frontmatter (inkl. optionaler Angaben `--author`, `--license`, `--date`, `--source`, `--caption`).
+- **Sicherer Standard:** Ohne `--copy` oder `--move` arbeitet der Befehl schreibfrei (Plan-Modus) und verändert keine Dateien. Bestehende Zieldateien werden niemals überschrieben. Ist ein Profil aktiv und das Suffix nicht in `allowed_suffixes`, wird eine Warnung auf `stderr` ausgegeben (Pragmatismus vor Strenge).
+- **Ausgabeformate:** `text` (Standard: YAML-Schnipsel auf `stdout`, Zielpfad/Hinweise auf `stderr`) oder `json` (vollständiger `AddImagePlan` auf `stdout` für Skripte und grafische Apps).
+
 ---
 
 ## 2. Fachprofil: TaxoLang Biologie (v0.1.1)
