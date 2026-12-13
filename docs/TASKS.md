@@ -38,4 +38,4 @@ Jeder Task ist ein kleiner, eigenständig testbarer vertikaler Schnitt. Der näc
 - [x] **T5.2:** Nebenformate `.taxo.list` und `.taxo.inv` – zuerst in `docs/SPEC.md` definieren, dann generischen Parser und Tests ergänzen.
 
 ### Phase 6: Python-Anbindung (für SchreibmaschinePY & Kochmaschine)
-- [ ] **T6.1:** Crate-/Modul-Schnitt prüfen und `PyO3`/`maturin`-Bindings für die Kern-API (`parse`, `tree`, `check`, `add_image`) bereitstellen (inkl. Wheel-Build-Vorbereitung).
+- [x] **T6.1:** Crate-/Modul-Schnitt prüfen und `PyO3`/`maturin`-Bindings für die Kern-API (`parse`, `tree`, `check`, `add_image`) bereitstellen (inkl. Wheel-Build-Vorbereitung).

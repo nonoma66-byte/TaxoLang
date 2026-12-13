@@ -3,8 +3,8 @@ Menschenlesbares, langzeitstabiles Klartext-Format
 
 **Menschenlesbares, langzeitstabiles Klartext-Format (inspiriert von [Cooklang](https://cooklang.org/)) für biologische Taxonomien, Sammlungen und Archive – betrieben von einem generischen, profilbasierten Parser.**
 
-![Status](https://img.shields.io/badge/status-v0.1.1-brightgreen)
-![Spec](https://img.shields.io/badge/spec-v0.1.1-blue)
+![Status](https://img.shields.io/badge/status-v0.2.0-brightgreen)
+![Spec](https://img.shields.io/badge/spec-v0.2.0-blue)
 ![Core](https://img.shields.io/badge/core-Rust-orange)
 
 ---
@@ -100,6 +100,12 @@ Profile werden automatisch über eine 5-Stufen-Kaskade aufgelöst (`--profile` �
 
 ---
 
+## 🐍 Python-Anbindung (`bindings/python/`)
+
+Für grafische Python-Apps (z. B. **SchreibmaschinePY** und **Kochmaschine**) liegen unter [`bindings/python/`](bindings/python/) fertige **PyO3/maturin-Bindings** (`taxolang`, `abi3` für Python ≥ 3.9 inkl. Type-Stubs `taxolang.pyi`). Damit stehen `parse_document`, `parse_file`, `parse_directory`, `parse_list`, `build_tree`, `render_tree_mermaid`, `check_directory`, `plan_add_image`, `execute_add_image`, `builtin_profiles` und `new_template` direkt per `import taxolang` ohne Subprozess-Overhead bereit.
+
+---
+
 ## 📦 Releases & Einsatz in GitHub Actions (z. B. GitHub Pages)
 
 Über den Workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) werden automatisch **statisch gelinkte Binaries** ohne externe Laufzeit-Abhängigkeiten gebaut und im GitHub Release bereitgestellt:
@@ -123,10 +129,11 @@ Ein Release wird automatisch beim Push eines Versions-Tags (`v*`, z. B. `git tag
 
 ## 📚 Dokumentation
  * [`CONSTITUTION.md`](CONSTITUTION.md) – Unverrückbare Grundprinzipien des Projekts
- * [`docs/SPEC.md`](docs/SPEC.md) – Vollständige Spezifikation v0.1.1 (Core-Standard & Biologie-Profil)
+ * [`docs/SPEC.md`](docs/SPEC.md) – Vollständige Spezifikation v0.2.0 (Core-Standard, Nebenformate & Biologie-Profil)
  * [`docs/PLAN.md`](docs/PLAN.md) – Technischer Architektur-Plan (Rust-Core, CLI, PyO3)
- * [`docs/TASKS.md`](docs/TASKS.md) – Roadmap & Arbeitspakete (v0.1 abgeschlossen, v0.2 in Arbeit)
+ * [`docs/TASKS.md`](docs/TASKS.md) – Roadmap & Arbeitspakete (v0.1 & v0.2 abgeschlossen)
  * [`profiles/`](profiles/) – Deklarative `.profile.toml`-Dateien (`biologie`, `warenkunde`, `screen`, `kosmos`)
+ * [`bindings/python/`](bindings/python/) – Python-Bindings (`PyO3` / `maturin`) inkl. Type-Stubs und Tests
  * [`examples/`](examples/) – Praxisbeispiele (`Quercus_robur.taxo`, `Haemanthus_albiflos.taxo`, `Garam_Masala.taxo`, `Olivenoel_nativ_extra.taxo`, `TaxoLang_Kern.taxo`)
 
 ## 🤝 Mitmachen & Feedback

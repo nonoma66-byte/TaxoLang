@@ -1,7 +1,13 @@
 # Rust / Cargo Build-Artefakte
-/target/
+target/
 **/*.rs.bk
 *.pdb
+
+# Python / maturin Build-Artefakte
+__pycache__/
+*.py[cod]
+.venv/
+*.whl
 
 # Editoren & IDEs (lokale Arbeitsumgebung)
 .zed/

@@ -1,4 +1,4 @@
-# TaxoLang & Core-Standard – Spezifikation v0.1.1
+# TaxoLang & Core-Standard – Spezifikation v0.2.0
 
 *Dieses Dokument beschreibt ausschließlich das Verhalten, die Syntax und die Datenstrukturen (Was & Warum) – unabhängig von der verwendeten Programmiersprache.*
 
@@ -95,9 +95,9 @@ Neben einzelnen Stammdateien (`.taxo`) unterstützt der Core-Standard zwei gener
 
 ---
 
-## 2. Fachprofil: TaxoLang Biologie (v0.1.1)
+## 2. Fachprofil: TaxoLang Biologie (v0.2.0)
 
-- **Dateiendung:** `.taxo` (geplante Nebenformate ab v0.2: `.taxo.list`, `.taxo.inv`).
+- **Dateiendung:** `.taxo` (Nebenformate: `.taxo.list`, `.taxo.inv`).
 - **Namenswechsel-Schutz:** Alle `~`-Einträge (`{syn}`, `{bas}`, Sprachcodes) bilden eine projektweite Alias-Tabelle. Verweise auf historische Synonyme werden weiterhin aufgelöst und beim Prüfen mit einem Hinweis auf den aktuellen Namen versehen.
 
 ### Frontmatter-Schema
