@@ -53,6 +53,15 @@ Das aktive Fachprofil wird in dieser Reihenfolge gesucht:
   - **CSV / TSV:** Eine gemeinsame Tabelle aller Sigil-Knoten mit vorangestellter Spalte `document` (Basisname).
   - **Markdown:** Alle Dokumente nacheinander, jeweils durch `---` getrennt.
 
+### Stammbaum- und Graph-Export (`taxo tree`)
+`taxo tree <ordner> [--format ascii|json|mermaid] [--profile <pfad>]` baut die Hierarchie einer Sammlung ausschließlich aus `parent:` und `parents:` auf (Dateiendung wird analog zu `taxo parse` über die 5-Stufen-Profil-Kaskade aufgelöst). Fehlende Eltern werden als virtuelle Knoten (`exists: false`) ergänzt, Zirkelbezüge sicher erkannt und auf `stderr` gemeldet:
+- **ASCII (`ascii`, Standard):** Menschenlesbarer Terminal-Baum (`|--`, `` `-- ``). Virtuelle Eltern werden mit `[?]`, erkannte Zyklen mit `[cycle]` markiert. Einträge mit mehreren Eltern erscheinen unter jedem Elternteil.
+- **JSON (`json`):** Redundanzfreier, flacher Graph (DAG) als JSON-Objekt mit den Feldern:
+  - `roots`: deterministisch nach Anzeigename sortierte Liste der Wurzel-IDs (`normalized_id`).
+  - `nodes`: nach `normalized_id` geordnete Map aller Knoten (jeder Knoten genau einmal, auch bei `parents:`-Mehrfach-Eltern) mit `normalized_id`, `display_name`, `exists`, `parents` und `children` (sortierte Kind-IDs).
+  - `cycles`: Liste erkannter Zirkelbezüge als Pfade von `normalized_id`s.
+- **Mermaid (`mermaid`):** Direkt einbettbares `flowchart TD`-Diagramm mit deterministischen, keyword-sicheren Knoten-IDs (`n_<id>`), eindeutig deklarierten Labels (inkl. `[?]` bei virtuellen Eltern) und gerichteten Kanten (`-->`) von Eltern zu Kindern.
+
 ---
 
 ## 2. Fachprofil: TaxoLang Biologie (v0.1.1)

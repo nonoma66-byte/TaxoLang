@@ -30,6 +30,14 @@ enum OutputFormat {
     Md,
 }
 
+/// Unterstützte Ausgabeformate für `taxo tree`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum TreeFormat {
+    Ascii,
+    Json,
+    Mermaid,
+}
+
 #[derive(Debug, Subcommand)]
 enum Commands {
     /// Liest eine Datei oder einen Sammlungsordner ein und gibt das Ergebnis auf stdout aus.
@@ -43,10 +51,16 @@ enum Commands {
         #[arg(long)]
         profile: Option<PathBuf>,
     },
-    /// Baut den Stammbaum eines Sammlungsordners über `parent:`/`parents:` als ASCII-Baum auf.
+    /// Baut den Stammbaum eines Sammlungsordners über `parent:`/`parents:` auf.
     Tree {
         /// Pfad zum Sammlungsordner (z. B. examples).
         path: PathBuf,
+        /// Ausgabeformat: ascii, json oder mermaid.
+        #[arg(short, long, value_enum, default_value_t = TreeFormat::Ascii)]
+        format: TreeFormat,
+        /// Optionales explizites Fachprofil (`.profile.toml`).
+        #[arg(long)]
+        profile: Option<PathBuf>,
     },
     /// Validiert einen Sammlungsordner (Pflichtfelder, Links, Synonyme, Zyklen, Medien).
     Check {
@@ -87,15 +101,17 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        Commands::Tree { path } => match build_ascii_tree(&path) {
-            Ok((ascii, cycle_count)) => {
-                if !ascii.is_empty() {
-                    println!("{ascii}");
+        Commands::Tree {
+            path,
+            format,
+            profile,
+        } => match build_tree(&path, format, profile.as_deref()) {
+            Ok((output, warnings)) => {
+                for warning in warnings {
+                    eprintln!("Warnung: {warning}");
                 }
-                if cycle_count > 0 {
-                    eprintln!(
-                        "Warnung: {cycle_count} Zirkelbezug/Zirkelbezüge im Stammbaum erkannt."
-                    );
+                if !output.is_empty() {
+                    println!("{output}");
                 }
                 ExitCode::SUCCESS
             }
@@ -297,12 +313,42 @@ fn load_document_with_media(
     Ok((document, warnings))
 }
 
-/// Erzeugt den ASCII-Stammbaum für einen Ordner und meldet die Anzahl erkannter Zyklen.
-fn build_ascii_tree(path: &Path) -> Result<(String, usize), String> {
+/// Erzeugt den Stammbaum/Graph für einen Ordner im gewünschten Ausgabeformat
+/// und liefert zugehörige Warnungen (z. B. Syntax-Modus oder erkannte Zyklen) separat zurück.
+fn build_tree(
+    path: &Path,
+    format: TreeFormat,
+    explicit_profile: Option<&Path>,
+) -> Result<(String, Vec<String>), String> {
+    let resolved =
+        resolve_profile(explicit_profile, path, ".taxo").map_err(|err| err.to_string())?;
+    let mut warnings = Vec::new();
+    if let ResolvedProfile::SyntaxOnly { warning } = &resolved {
+        warnings.push(warning.clone());
+    }
+
+    let extension = resolved
+        .profile()
+        .map_or(".taxo", |p| p.file_extension.as_str());
     let tree =
-        taxo::tree::TaxoTree::from_directory(path, ".taxo").map_err(|err| err.to_string())?;
+        taxo::tree::TaxoTree::from_directory(path, extension).map_err(|err| err.to_string())?;
+
     let cycle_count = tree.find_cycles().len();
-    Ok((tree.render_ascii(), cycle_count))
+    if cycle_count > 0 {
+        warnings.push(format!(
+            "{cycle_count} Zirkelbezug/Zirkelbezüge im Stammbaum erkannt."
+        ));
+    }
+
+    let rendered = match format {
+        TreeFormat::Ascii => tree.render_ascii(),
+        TreeFormat::Json => tree
+            .render_json()
+            .map_err(|err| format!("JSON-Serialisierung fehlgeschlagen: {err}"))?,
+        TreeFormat::Mermaid => tree.render_mermaid(),
+    };
+
+    Ok((rendered, warnings))
 }
 
 /// Führt `taxo check` aus: Diagnosen gehen auf `stderr`, Zusammenfassung auf `stdout`.
@@ -382,8 +428,63 @@ mod tests {
             .expect("CLI-Aufruf sollte gültig sein");
 
         match cli.command {
-            Commands::Tree { path } => {
+            Commands::Tree {
+                path,
+                format,
+                profile,
+            } => {
                 assert_eq!(path, PathBuf::from("examples"));
+                assert_eq!(format, TreeFormat::Ascii);
+                assert_eq!(profile, None);
+            }
+            _ => panic!("Erwartete Tree-Subcommand"),
+        }
+    }
+
+    #[test]
+    fn parses_tree_subcommand_with_format_and_profile() {
+        let cli = Cli::try_parse_from([
+            "taxo",
+            "tree",
+            "examples",
+            "--format",
+            "json",
+            "--profile",
+            "profiles/warenkunde.profile.toml",
+        ])
+        .expect("CLI-Aufruf sollte gültig sein");
+
+        match cli.command {
+            Commands::Tree {
+                path,
+                format,
+                profile,
+            } => {
+                assert_eq!(path, PathBuf::from("examples"));
+                assert_eq!(format, TreeFormat::Json);
+                assert_eq!(
+                    profile,
+                    Some(PathBuf::from("profiles/warenkunde.profile.toml"))
+                );
+            }
+            _ => panic!("Erwartete Tree-Subcommand"),
+        }
+    }
+
+    #[test]
+    fn parses_tree_subcommand_with_short_mermaid_format() {
+        let cli = Cli::try_parse_from(["taxo", "tree", "examples", "-f", "mermaid"])
+            .expect("CLI-Aufruf sollte gültig sein");
+
+        match cli.command {
+            Commands::Tree {
+                path,
+                format,
+                profile,
+            } => {
+                assert_eq!(path, PathBuf::from("examples"));
+                assert_eq!(format, TreeFormat::Mermaid);
+                assert_eq!(profile, None);
             }
             _ => panic!("Erwartete Tree-Subcommand"),
         }

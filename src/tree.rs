@@ -10,6 +10,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::ParseError;
@@ -76,6 +77,32 @@ pub struct TreeNode {
     pub exists: bool,
     /// Normalisierte Schlüssel der direkten Eltern.
     pub parents: Vec<String>,
+}
+
+/// Serialisierbarer Knoten im flachen Graph-JSON-Export (`taxo tree --format json`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TreeGraphNode {
+    /// Normalisierter Schlüssel für den Abgleich (z. B. `"quercus_robur"`).
+    pub normalized_id: String,
+    /// Menschenlesbarer Anzeigename (z. B. `"Quercus robur"`).
+    pub display_name: String,
+    /// `true`, wenn eine eigene Datei existiert; `false` für virtuelle Eltern.
+    pub exists: bool,
+    /// Normalisierte Schlüssel der direkten Eltern.
+    pub parents: Vec<String>,
+    /// Deterministisch nach Anzeigename sortierte Schlüssel der direkten Kinder.
+    pub children: Vec<String>,
+}
+
+/// Redundanzfreier Graph-Export (DAG) eines [`TaxoTree`] für JSON-Ausgabe und Apps.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TreeGraphExport {
+    /// Wurzelknoten ohne Eltern, sortiert nach Anzeigename.
+    pub roots: Vec<String>,
+    /// Alle Knoten eindeutig nach `normalized_id` indiziert (keine Duplikate bei `parents:`).
+    pub nodes: BTreeMap<String, TreeGraphNode>,
+    /// Liste erkannter Zirkelbezüge als Pfade von `normalized_id`s.
+    pub cycles: Vec<Vec<String>>,
 }
 
 /// Aufgebauter Stammbaum (DAG mit Zyklus-Schutz) einer Sammlung.
@@ -265,6 +292,80 @@ impl TaxoTree {
         lines.join("\n")
     }
 
+    /// Wandelt den Stammbaum in einen redundanzfreien, flachen Graph-Export um.
+    ///
+    /// Jeder Knoten taucht genau einmal unter seiner `normalized_id` auf – auch bei
+    /// Mehrfach-Eltern (`parents:`).
+    pub fn to_graph_export(&self) -> TreeGraphExport {
+        let mut nodes = BTreeMap::new();
+
+        for (id, node) in &self.nodes {
+            let children = self.children.get(id).cloned().unwrap_or_default();
+            nodes.insert(
+                id.clone(),
+                TreeGraphNode {
+                    normalized_id: node.normalized_id.clone(),
+                    display_name: node.display_name.clone(),
+                    exists: node.exists,
+                    parents: node.parents.clone(),
+                    children,
+                },
+            );
+        }
+
+        TreeGraphExport {
+            roots: self.roots.clone(),
+            nodes,
+            cycles: self.find_cycles(),
+        }
+    }
+
+    /// Serialisiert den Stammbaum als hübsch formatiertes, redundanzfreies Graph-JSON.
+    pub fn render_json(&self) -> Result<String, serde_json::Error> {
+        serde_json::to_string_pretty(&self.to_graph_export())
+    }
+
+    /// Rendert den Stammbaum als Mermaid-Flussdiagramm (`flowchart TD`).
+    ///
+    /// Jeder Knoten wird genau einmal mit einer keyword-sicheren ID (`n_<id>`) deklariert;
+    /// virtuelle Eltern erhalten wie in ASCII die Kennzeichnung `[?]`.
+    pub fn render_mermaid(&self) -> String {
+        let mut lines = vec!["flowchart TD".to_string()];
+        if self.nodes.is_empty() {
+            return lines.join("\n");
+        }
+
+        let mut ordered_ids: Vec<String> = self.nodes.keys().cloned().collect();
+        sort_ids_by_display_name(&mut ordered_ids, &self.nodes);
+
+        let mermaid_ids = build_mermaid_ids(&ordered_ids);
+
+        for id in &ordered_ids {
+            let mermaid_id = &mermaid_ids[id];
+            let label = escape_mermaid_label(&self.format_node_label(id));
+            lines.push(format!("    {mermaid_id}[\"{label}\"]"));
+        }
+
+        let mut edge_lines = Vec::new();
+        for parent_id in &ordered_ids {
+            if let Some(kids) = self.children.get(parent_id) {
+                let from = &mermaid_ids[parent_id];
+                for child_id in kids {
+                    if let Some(to) = mermaid_ids.get(child_id) {
+                        edge_lines.push(format!("    {from} --> {to}"));
+                    }
+                }
+            }
+        }
+
+        if !edge_lines.is_empty() {
+            lines.push(String::new());
+            lines.extend(edge_lines);
+        }
+
+        lines.join("\n")
+    }
+
     fn render_root(
         &self,
         node_id: &str,
@@ -385,6 +486,42 @@ fn sort_ids_by_display_name(ids: &mut [String], nodes: &BTreeMap<String, TreeNod
     });
 }
 
+/// Erzeugt deterministische, eindeutige und keyword-sichere Mermaid-Knoten-IDs (`n_<id>`).
+fn build_mermaid_ids(ordered_ids: &[String]) -> BTreeMap<String, String> {
+    let mut mapping = BTreeMap::new();
+    let mut used = BTreeSet::new();
+
+    for id in ordered_ids {
+        let sanitized: String = id
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '_' {
+                    c.to_ascii_lowercase()
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        let base = format!("n_{sanitized}");
+
+        let mut candidate = base.clone();
+        let mut suffix = 2usize;
+        while !used.insert(candidate.clone()) {
+            candidate = format!("{base}_{suffix}");
+            suffix += 1;
+        }
+
+        mapping.insert(id.clone(), candidate);
+    }
+
+    mapping
+}
+
+/// Escapet Anführungszeichen und Zeilenumbrüche für Mermaid-Node-Labels (`["..."]`).
+fn escape_mermaid_label(label: &str) -> String {
+    label.replace('"', "&quot;").replace(['\r', '\n'], " ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -472,5 +609,94 @@ Quercus [?]
         assert!(ascii.contains("Haemanthus [?]\n`-- Haemanthus albiflos"));
         assert!(ascii.contains("Gewuerzmischungen [?]\n`-- Garam Masala"));
         assert!(ascii.contains("Pflanzenoele [?]\n`-- Olivenoel nativ extra"));
+    }
+
+    #[test]
+    fn renders_flat_graph_json_without_duplicating_multi_parent_nodes() {
+        let tree = TaxoTree::from_raw_entries(vec![
+            (
+                "quercus_robur".into(),
+                "Quercus robur".into(),
+                vec!["Quercus".into()],
+            ),
+            (
+                "quercus_petraea".into(),
+                "Quercus petraea".into(),
+                vec!["Quercus".into()],
+            ),
+            (
+                "quercus_rosacea".into(),
+                "Quercus rosacea".into(),
+                vec!["Quercus robur".into(), "Quercus petraea".into()],
+            ),
+        ]);
+
+        let json_str = tree.render_json().expect("Graph-JSON sollte serialisieren");
+        let value: Value = serde_json::from_str(&json_str).expect("JSON sollte gültig sein");
+
+        assert_eq!(value["roots"], serde_json::json!(["quercus"]));
+        assert_eq!(value["cycles"], serde_json::json!([]));
+
+        let nodes = value["nodes"].as_object().expect("nodes sollte Map sein");
+        // Genau 4 eindeutige Knoten (kein Duplikat trotz Mehrfach-Eltern bei quercus_rosacea).
+        assert_eq!(nodes.len(), 4);
+        assert_eq!(nodes["quercus"]["exists"], false);
+        assert_eq!(
+            nodes["quercus"]["children"],
+            serde_json::json!(["quercus_petraea", "quercus_robur"])
+        );
+        assert_eq!(nodes["quercus_rosacea"]["exists"], true);
+        assert_eq!(
+            nodes["quercus_rosacea"]["parents"],
+            serde_json::json!(["quercus_robur", "quercus_petraea"])
+        );
+        assert_eq!(nodes["quercus_rosacea"]["children"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn includes_cycles_in_graph_json_export() {
+        let tree = TaxoTree::from_raw_entries(vec![
+            ("taxon_a".into(), "Taxon A".into(), vec!["Taxon B".into()]),
+            ("taxon_b".into(), "Taxon B".into(), vec!["Taxon A".into()]),
+        ]);
+
+        let export = tree.to_graph_export();
+        assert!(export.roots.is_empty());
+        assert_eq!(export.nodes.len(), 2);
+        assert!(!export.cycles.is_empty());
+    }
+
+    #[test]
+    fn renders_mermaid_flowchart_with_virtual_parents_and_safe_ids() {
+        let tree = TaxoTree::from_raw_entries(vec![
+            (
+                "end".into(),
+                "End \"Knoten\"".into(),
+                vec!["Fagaceae".into()],
+            ),
+            (
+                "quercus_subsp._robur".into(),
+                "Quercus subsp. robur".into(),
+                vec!["Fagaceae".into()],
+            ),
+        ]);
+
+        let mermaid = tree.render_mermaid();
+        let expected = "\
+flowchart TD
+    n_end[\"End &quot;Knoten&quot;\"]
+    n_fagaceae[\"Fagaceae [?]\"]
+    n_quercus_subsp__robur[\"Quercus subsp. robur\"]
+
+    n_fagaceae --> n_end
+    n_fagaceae --> n_quercus_subsp__robur";
+
+        assert_eq!(mermaid, expected);
+    }
+
+    #[test]
+    fn renders_empty_mermaid_flowchart_cleanly() {
+        let tree = TaxoTree::from_raw_entries(vec![]);
+        assert_eq!(tree.render_mermaid(), "flowchart TD");
     }
 }

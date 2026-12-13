@@ -3,7 +3,7 @@ Menschenlesbares, langzeitstabiles Klartext-Format
 
 **Menschenlesbares, langzeitstabiles Klartext-Format (inspiriert von [Cooklang](https://cooklang.org/)) für biologische Taxonomien, Sammlungen und Archive – betrieben von einem generischen, profilbasierten Parser.**
 
-![Status](https://img.shields.io/badge/status-spec--driven%20design-brightgreen)
+![Status](https://img.shields.io/badge/status-v0.1.1-brightgreen)
 ![Spec](https://img.shields.io/badge/spec-v0.1.1-blue)
 ![Core](https://img.shields.io/badge/core-Rust-orange)
 
@@ -70,14 +70,33 @@ Sie wächst im #Biotop{EUNIS:G1.22} mit den Zeigerwerten #Ellenberg{L7 T6 K3 F5 
  * Freie Ordnerstruktur: Der Stammbaum entsteht ausschließlich über parent:/parents: – du sortierst deine Ordner so, wie es für deinen Alltag am besten passt.
 
    
-## 🛠️ Geplante Architektur & CLI (taxo)
+## 🛠️ Architektur & CLI (`taxo`)
 
-Das Projekt entsteht nach dem Spec-Driven-Development-Prinzip: Zuerst steht die klare Spezifikation, dann folgt ein schlanker, schreibfreier Rust-Kern (später auch via PyO3 in Python-Apps nutzbar).
-Geplante Befehle für v0.1 (strikt schreibfrei nach Unix-Philosophie):
- * taxo parse `<pfad>` – Exportiert Dateien oder Sammlungen als JSON, CSV/TSV oder Markdown auf stdout.
- * taxo check `<ordner>` [--strict] – Prüft Syntax, Profil-Pflichtfelder, tote @/&-Verweise, Synonyme und Bildmetadaten.
- * taxo tree `<ordner>` – Zeichnet den taxonomischen Stammbaum als ASCII-Baum im Terminal.
- * taxo new "`<Name>`" – Generiert ein zum aktiven Profil passendes .taxo-Grundgerüst auf stdout.
+TaxoLang folgt dem Spec-Driven-Development-Prinzip und besteht aus einem schlanken, generischen Rust-Kern (später auch via `PyO3` in Python-Apps wie SchreibmaschinePY nutzbar) sowie der schreibfreien Referenz-CLI `taxo`:
+
+* **`taxo parse <pfad> [--format json|csv|tsv|md] [--profile <pfad>]`** – Parst eine Einzeldatei oder einen kompletten Sammlungsordner (rekursiv) und gibt das Ergebnis auf `stdout` aus.
+* **`taxo check <ordner> [--strict] [--profile <pfad>]`** – Prüft Syntax, Profil-Pflichtfelder, tote `@`/`&`-Verweise, Synonyme, Zirkelbezüge und Bildmetadaten.
+* **`taxo tree <ordner> [--format ascii|json|mermaid] [--profile <pfad>]`** – Baut den taxonomischen Stammbaum bzw. Graph über `parent:`/`parents:` als ASCII-Baum, redundanzfreies Graph-JSON oder Mermaid-Flowchart auf.
+* **`taxo new "<Name>"`** – Generiert ein sauberes `.taxo`-Grundgerüst auf `stdout` (inkl. vorgeschlagenem Dateinamen auf `stderr`).
+
+Alle v0.1-Befehle arbeiten strikt **schreibfrei** nach Unix-Philosophie: Nutzdaten gehen auf `stdout`, Hinweise und Warnungen auf `stderr`.
+
+---
+
+## 🧩 Fachprofile (`profiles/`)
+
+Der Rust-Kern kennt ausschließlich die neutrale Grundgrammatik. Fachvokabular, Pflichtfelder, erlaubte Beziehungen und Bild-Suffixe liegen vollständig in deklarativen `.profile.toml`-Dateien:
+
+| Profil | Datei | Einsatzbereich |
+| :--- | :--- | :--- |
+| **Biologie** *(Standard)* | [`profiles/biologie.profile.toml`](profiles/biologie.profile.toml) | Botanik, Mykologie & Zoologie (Taxonomie, Normdaten, ökologische Relationen) |
+| **Warenkunde** | [`profiles/warenkunde.profile.toml`](profiles/warenkunde.profile.toml) | Kulinarische Warenkunde (Gewürze, Kräuter, Öle, Salze, Mischungen & Grundzutaten) |
+| **Screen** | [`profiles/screen.profile.toml`](profiles/screen.profile.toml) | Lineare und nicht-lineare Präsentationen & Wissensräume (Screenmaschine) |
+| **Kosmos** | [`profiles/kosmos.profile.toml`](profiles/kosmos.profile.toml) | Interaktive Projekt- & Evolutionskarten (z. B. für GitHub Pages) |
+
+Profile werden automatisch über eine 5-Stufen-Kaskade aufgelöst (`--profile` → `.profile.toml` im Ordner/Elternordner → Benutzer-Konfig → eingebettetes Standardprofil → Syntax-Modus).
+
+---
 
 ## 📦 Releases & Einsatz in GitHub Actions (z. B. GitHub Pages)
 
@@ -101,12 +120,12 @@ Ein Release wird automatisch beim Push eines Versions-Tags (`v*`, z. B. `git tag
 ```
 
 ## 📚 Dokumentation
- * CONSTITUTION.md – Unverrückbare Grundprinzipien des Projekts
- * docs/SPEC.md – Vollständige Spezifikation v0.1.1 (Core-Standard & Biologie-Profil)
- * docs/PLAN.md – Technischer Architektur-Plan (Rust-Core, CLI, PyO3)
- * docs/TASKS.md – Roadmap & Arbeitspakete für v0.1
- * profiles/ – Deklarative .profile.toml-Dateien
- * examples/ – Praxisbeispiele (Quercus_robur.taxo, Haemanthus_albiflos.taxo)
+ * [`CONSTITUTION.md`](CONSTITUTION.md) – Unverrückbare Grundprinzipien des Projekts
+ * [`docs/SPEC.md`](docs/SPEC.md) – Vollständige Spezifikation v0.1.1 (Core-Standard & Biologie-Profil)
+ * [`docs/PLAN.md`](docs/PLAN.md) – Technischer Architektur-Plan (Rust-Core, CLI, PyO3)
+ * [`docs/TASKS.md`](docs/TASKS.md) – Roadmap & Arbeitspakete (v0.1 abgeschlossen, v0.2 in Arbeit)
+ * [`profiles/`](profiles/) – Deklarative `.profile.toml`-Dateien (`biologie`, `warenkunde`, `screen`, `kosmos`)
+ * [`examples/`](examples/) – Praxisbeispiele (`Quercus_robur.taxo`, `Haemanthus_albiflos.taxo`, `Garam_Masala.taxo`, `Olivenoel_nativ_extra.taxo`, `TaxoLang_Kern.taxo`)
 
 ## 🤝 Mitmachen & Feedback
 TaxoLang steht noch ganz am Anfang – und genau jetzt ist der beste Zeitpunkt zum Mitdenken!
