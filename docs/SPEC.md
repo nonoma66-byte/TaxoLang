@@ -62,6 +62,12 @@ Das aktive Fachprofil wird in dieser Reihenfolge gesucht:
   - `cycles`: Liste erkannter Zirkelbezüge als Pfade von `normalized_id`s.
 - **Mermaid (`mermaid`):** Direkt einbettbares `flowchart TD`-Diagramm mit deterministischen, keyword-sicheren Knoten-IDs (`n_<id>`), eindeutig deklarierten Labels (inkl. `[?]` bei virtuellen Eltern) und gerichteten Kanten (`-->`) von Eltern zu Kindern.
 
+### Standardprofile ausschreiben (`taxo init`)
+`taxo init` macht die eingebetteten Standardprofile (`biologie`, `warenkunde`, `screen`, `kosmos`) direkt verfügbar:
+- `taxo init --list`: Listet alle eingebetteten Standardprofile mit Kurzbeschreibung auf `stdout` auf.
+- `taxo init <profil>`: Gibt das gewählte Profil (case-insensitive) schreibfrei auf `stdout` aus (z. B. zur Weiterleitung per `> .profile.toml`).
+- `taxo init <profil> -o <pfad> [--force]`: Schreibt das Profil in die angegebene Zieldatei (zeigt `<pfad>` auf einen bestehenden Ordner, wird `<pfad>/.profile.toml` verwendet). Bestehende Dateien werden ohne `--force` niemals überschrieben.
+
 ---
 
 ## 2. Fachprofil: TaxoLang Biologie (v0.1.1)

@@ -10,7 +10,9 @@ use taxo::export::{
     to_markdown, to_tsv,
 };
 use taxo::media::{MediaMetadata, find_media_for_document};
-use taxo::profile::{Profile, ResolvedProfile, resolve_profile};
+use taxo::profile::{
+    Profile, ResolvedProfile, builtin_profiles, find_builtin_profile, resolve_profile,
+};
 use taxo::scanner::scan_directory;
 
 /// Kommandozeilen-Oberfläche für TaxoLang.
@@ -78,6 +80,20 @@ enum Commands {
         /// Name des neuen Eintrags (z. B. "Quercus robur").
         name: String,
     },
+    /// Gibt ein eingebettetes Standardprofil auf stdout aus oder schreibt es gezielt als `.profile.toml`.
+    Init {
+        /// Name des Standardprofils (z. B. biologie, warenkunde, screen, kosmos).
+        profile: Option<String>,
+        /// Listet alle eingebetteten Standardprofile mit Kurzbeschreibung auf.
+        #[arg(long)]
+        list: bool,
+        /// Optionaler Zielpfad (Datei oder bestehender Ordner für `.profile.toml`).
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+        /// Erlaubt das Überschreiben einer bestehenden Zieldatei bei `--output`.
+        #[arg(long)]
+        force: bool,
+    },
 }
 
 fn main() -> ExitCode {
@@ -131,6 +147,12 @@ fn main() -> ExitCode {
             print!("{}", generate_new_template(&name));
             ExitCode::SUCCESS
         }
+        Commands::Init {
+            profile,
+            list,
+            output,
+            force,
+        } => run_init(profile.as_deref(), list, output.as_deref(), force),
     }
 }
 
@@ -393,6 +415,77 @@ fn run_check(path: &Path, strict: bool, explicit_profile: Option<&Path>) -> Exit
     }
 }
 
+/// Führt `taxo init` aus: listet eingebettete Standardprofile auf, gibt eines auf
+/// `stdout` aus oder schreibt es gezielt in eine Datei bzw. einen Ordner.
+fn run_init(
+    profile_name: Option<&str>,
+    list: bool,
+    output: Option<&Path>,
+    force: bool,
+) -> ExitCode {
+    if list {
+        for entry in builtin_profiles() {
+            println!("{:<12} {}", entry.key, entry.description);
+        }
+        return ExitCode::SUCCESS;
+    }
+
+    let Some(name) = profile_name else {
+        eprintln!(
+            "Fehler: Bitte gib ein Profil an (z. B. `taxo init biologie`) oder nutze `taxo init --list`."
+        );
+        return ExitCode::FAILURE;
+    };
+
+    let Some(entry) = find_builtin_profile(name) else {
+        let available = builtin_profiles()
+            .iter()
+            .map(|p| p.key)
+            .collect::<Vec<_>>()
+            .join(", ");
+        eprintln!("Fehler: Unbekanntes Standardprofil '{name}'. Verfügbar: {available}");
+        return ExitCode::FAILURE;
+    };
+
+    let Some(target) = output else {
+        print!("{}", entry.toml);
+        return ExitCode::SUCCESS;
+    };
+
+    let dest = if target.is_dir() {
+        target.join(".profile.toml")
+    } else {
+        target.to_path_buf()
+    };
+
+    if dest.exists() && !force {
+        eprintln!(
+            "Fehler: Zieldatei '{}' existiert bereits. Nutze `--force` zum Überschreiben.",
+            dest.display()
+        );
+        return ExitCode::FAILURE;
+    }
+
+    match fs::write(&dest, entry.toml) {
+        Ok(()) => {
+            println!(
+                "Profil '{}' nach '{}' geschrieben.",
+                entry.key,
+                dest.display()
+            );
+            ExitCode::SUCCESS
+        }
+        Err(err) => {
+            eprintln!(
+                "Fehler: Profil '{}' konnte nicht nach '{}' geschrieben werden: {err}",
+                entry.key,
+                dest.display()
+            );
+            ExitCode::FAILURE
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -527,6 +620,50 @@ mod tests {
         match cli.command {
             Commands::New { name } => assert_eq!(name, "Quercus robur"),
             _ => panic!("Erwartete New-Subcommand"),
+        }
+    }
+
+    #[test]
+    fn parses_init_subcommand_variants() {
+        let cli_list = Cli::try_parse_from(["taxo", "init", "--list"])
+            .expect("init --list sollte gültig sein");
+        match cli_list.command {
+            Commands::Init {
+                profile,
+                list,
+                output,
+                force,
+            } => {
+                assert_eq!(profile, None);
+                assert!(list);
+                assert_eq!(output, None);
+                assert!(!force);
+            }
+            _ => panic!("Erwartete Init-Subcommand"),
+        }
+
+        let cli_write = Cli::try_parse_from([
+            "taxo",
+            "init",
+            "warenkunde",
+            "-o",
+            ".profile.toml",
+            "--force",
+        ])
+        .expect("init mit -o und --force sollte gültig sein");
+        match cli_write.command {
+            Commands::Init {
+                profile,
+                list,
+                output,
+                force,
+            } => {
+                assert_eq!(profile.as_deref(), Some("warenkunde"));
+                assert!(!list);
+                assert_eq!(output, Some(PathBuf::from(".profile.toml")));
+                assert!(force);
+            }
+            _ => panic!("Erwartete Init-Subcommand"),
         }
     }
 }

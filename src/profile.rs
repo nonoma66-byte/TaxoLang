@@ -18,6 +18,62 @@ use crate::media::MediaMetadata;
 /// Eingebettetes Standardprofil für `.taxo`-Dateien (Stufe 4 der Kaskade).
 pub const BUILTIN_BIOLOGIE_TOML: &str = include_str!("../profiles/biologie.profile.toml");
 
+/// Eingebettetes Fachprofil für kulinarische Warenkunde.
+pub const BUILTIN_WARENKUNDE_TOML: &str = include_str!("../profiles/warenkunde.profile.toml");
+
+/// Eingebettetes Fachprofil für die Screenmaschine (Präsentationen & Wissensräume).
+pub const BUILTIN_SCREEN_TOML: &str = include_str!("../profiles/screen.profile.toml");
+
+/// Eingebettetes Fachprofil für den Projekt-Kosmos (GitHub Pages & Evolutionskarte).
+pub const BUILTIN_KOSMOS_TOML: &str = include_str!("../profiles/kosmos.profile.toml");
+
+/// Metadaten und eingebetteter TOML-Quelltext eines mitgelieferten Standardprofils.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BuiltinProfile {
+    /// Kurzer Bezeichner für `taxo init <profil>` (z. B. `"biologie"`).
+    pub key: &'static str,
+    /// Kurze Beschreibung für `taxo init --list`.
+    pub description: &'static str,
+    /// Vollständiger, per `include_str!` eingebetteter TOML-Quelltext.
+    pub toml: &'static str,
+}
+
+const BUILTIN_PROFILES: &[BuiltinProfile] = &[
+    BuiltinProfile {
+        key: "biologie",
+        description: "Biologie (Botanik, Mykologie, Zoologie – Standardprofil für .taxo)",
+        toml: BUILTIN_BIOLOGIE_TOML,
+    },
+    BuiltinProfile {
+        key: "warenkunde",
+        description: "Kulinarische Warenkunde (Gewürze, Kräuter, Öle, Mischungen & Grundzutaten)",
+        toml: BUILTIN_WARENKUNDE_TOML,
+    },
+    BuiltinProfile {
+        key: "screen",
+        description: "Screenmaschine (lineare und nicht-lineare Präsentationen & Wissensräume)",
+        toml: BUILTIN_SCREEN_TOML,
+    },
+    BuiltinProfile {
+        key: "kosmos",
+        description: "Projekt-Kosmos (interaktive Projekt- und Evolutionskarten für GitHub Pages)",
+        toml: BUILTIN_KOSMOS_TOML,
+    },
+];
+
+/// Liefert alle im Binary eingebetteten Standardprofile in fester Reihenfolge.
+pub fn builtin_profiles() -> &'static [BuiltinProfile] {
+    BUILTIN_PROFILES
+}
+
+/// Sucht ein eingebettetes Standardprofil tolerant (case-insensitive) anhand seines Schlüssels.
+pub fn find_builtin_profile(name: &str) -> Option<&'static BuiltinProfile> {
+    let trimmed = name.trim();
+    BUILTIN_PROFILES
+        .iter()
+        .find(|entry| entry.key.eq_ignore_ascii_case(trimmed))
+}
+
 /// Fehler beim Laden oder Parsen einer `.profile.toml`-Datei.
 #[derive(Debug)]
 pub enum ProfileError {
@@ -744,5 +800,26 @@ mod tests {
         );
         assert!(kosmos.allowed_relations.contains(&"BautAuf".to_string()));
         assert!(kosmos.allowed_relations.contains(&"Begleitet".to_string()));
+    }
+
+    #[test]
+    fn all_builtin_profiles_are_findable_and_valid_toml() {
+        let profiles = builtin_profiles();
+        assert_eq!(profiles.len(), 4);
+
+        for entry in profiles {
+            assert_eq!(
+                find_builtin_profile(&entry.key.to_uppercase()),
+                Some(entry),
+                "Suche nach '{}' sollte case-insensitive funktionieren",
+                entry.key
+            );
+            let parsed = Profile::from_toml_str(entry.toml, entry.key).unwrap_or_else(|err| {
+                panic!("Builtin '{}' muss gültiges TOML sein: {err}", entry.key)
+            });
+            assert!(!parsed.name.is_empty());
+        }
+
+        assert!(find_builtin_profile("unbekannt").is_none());
     }
 }

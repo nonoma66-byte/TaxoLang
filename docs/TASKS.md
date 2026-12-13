@@ -31,7 +31,7 @@ Jeder Task ist ein kleiner, eigenständig testbarer vertikaler Schnitt. Der näc
 ### Phase 4: CLI-Feinschliff & Export-Ausbau
 - [x] **T4.1:** `README.md` auf aktuellen Stand bringen (umgesetzte CLI-Befehle, alle vier Profile `biologie`, `warenkunde`, `screen`, `kosmos` sowie Beispiele dokumentieren).
 - [x] **T4.2:** `taxo tree <ordner> [--format ascii|json|mermaid] [--profile <pfad>]` – zuerst in `docs/SPEC.md` spezifizieren, dann redundanzfreien Graph-JSON-Export (`roots`, `nodes`, `cycles`), Mermaid-Flowchart-Export (`flowchart TD`) sowie Profil-Auflösung umsetzen und testen.
-- [ ] **T4.3:** `taxo init <profil>` (`--list`, optional Ausgabe auf `stdout` oder gezielt als `.profile.toml` ohne Überschreiben) für alle eingebetteten Standardprofile (`biologie`, `warenkunde`, `screen`, `kosmos`).
+- [x] **T4.3:** `taxo init <profil>` (`--list`, optional Ausgabe auf `stdout` oder gezielt als `.profile.toml` ohne Überschreiben) für alle eingebetteten Standardprofile (`biologie`, `warenkunde`, `screen`, `kosmos`).
 
 ### Phase 5: Schreib-Helfer & Nebenformate
 - [ ] **T5.1:** `add-image`-Kernlogik (Dateiname normalisieren, nächste freie Suffix-Nummer ermitteln, YAML-Schnipsel erzeugen) + CLI-Unterbefehl `taxo add-image` (wiederverwendbar per CLI und später `PyO3`).
