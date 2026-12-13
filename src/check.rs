@@ -14,6 +14,7 @@ use serde_json::Value;
 
 use crate::GenericDocument;
 use crate::ast::InlineNode;
+use crate::list::{ListKind, parse_list_document};
 use crate::media::{MediaMetadata, find_media_for_document};
 use crate::profile::Profile;
 use crate::scanner::{ScanError, normalize_stem, scan_directory};
@@ -140,7 +141,7 @@ pub fn check_directory(root: &Path, profile: Option<&Profile>) -> Result<CheckRe
     }
 
     // 2. Alle gefundenen Dateien einlesen und parsen
-    let checked_files = scan.files.len();
+    let mut checked_files = scan.files.len();
     let mut parsed_entries = Vec::with_capacity(checked_files);
 
     for file in scan.files {
@@ -232,6 +233,74 @@ pub fn check_directory(root: &Path, profile: Option<&Profile>) -> Result<CheckRe
         validate_media(entry, profile, media_defaults, &mut diagnostics);
     }
 
+    // 6. Nebenformate (.taxo.list und .taxo.inv) auf Syntax, Links und doppelte Inventar-IDs prüfen
+    let normalized_base = if extension.starts_with('.') {
+        extension.to_string()
+    } else {
+        format!(".{extension}")
+    };
+    let companion_specs = [
+        (format!("{normalized_base}.list"), ListKind::List),
+        (format!("{normalized_base}.inv"), ListKind::Inventory),
+    ];
+
+    for (companion_ext, kind) in companion_specs {
+        let companion_scan = scan_directory(root, &companion_ext)?;
+        checked_files += companion_scan.files.len();
+
+        for file in companion_scan.files {
+            let content = match fs::read_to_string(&file.path) {
+                Ok(text) => text,
+                Err(err) => {
+                    diagnostics.push(Diagnostic {
+                        severity: Severity::Error,
+                        path: Some(file.path),
+                        message: format!("Datei konnte nicht gelesen werden: {err}"),
+                    });
+                    continue;
+                }
+            };
+
+            let list_doc = match parse_list_document(&content, kind) {
+                Ok(doc) => doc,
+                Err(err) => {
+                    diagnostics.push(Diagnostic {
+                        severity: Severity::Error,
+                        path: Some(file.path),
+                        message: format!("Parser-Fehler: {err}"),
+                    });
+                    continue;
+                }
+            };
+
+            validate_links_for_nodes(
+                &file.path,
+                list_doc.all_nodes(),
+                &known_targets,
+                &alias_table,
+                &mut diagnostics,
+            );
+
+            if kind == ListKind::Inventory {
+                let mut seen_ids: BTreeSet<String> = BTreeSet::new();
+                for (_, item) in list_doc.all_items() {
+                    if let Some(raw_id) = &item.id {
+                        let norm_id = raw_id.to_ascii_lowercase();
+                        if !seen_ids.insert(norm_id) {
+                            diagnostics.push(Diagnostic {
+                                severity: Severity::Warning,
+                                path: Some(file.path.clone()),
+                                message: format!(
+                                    "Doppelte Inventar-ID '[{raw_id}]' innerhalb derselben .inv-Datei"
+                                ),
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     Ok(CheckReport {
         checked_files,
         profile_name: profile.map(|p| p.name.clone()),
@@ -311,7 +380,23 @@ fn validate_links(
     alias_table: &BTreeMap<String, BTreeSet<String>>,
     diagnostics: &mut Vec<Diagnostic>,
 ) {
-    for node in entry.doc.all_nodes() {
+    validate_links_for_nodes(
+        &entry.path,
+        entry.doc.all_nodes(),
+        known_targets,
+        alias_table,
+        diagnostics,
+    );
+}
+
+fn validate_links_for_nodes<'a>(
+    path: &Path,
+    nodes: impl Iterator<Item = &'a InlineNode>,
+    known_targets: &BTreeMap<String, String>,
+    alias_table: &BTreeMap<String, BTreeSet<String>>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    for node in nodes {
         let (sigil, target_raw) = match node {
             InlineNode::EntityRef { label, target } => ("@", target.as_deref().unwrap_or(label)),
             InlineNode::Relation {
@@ -330,7 +415,7 @@ fn validate_links(
             let targets = current_names.iter().cloned().collect::<Vec<_>>().join(", ");
             diagnostics.push(Diagnostic {
                 severity: Severity::Info,
-                path: Some(entry.path.clone()),
+                path: Some(path.to_path_buf()),
                 message: format!(
                     "Verweis {sigil}'{target_raw}' wurde über Alias-Tabelle auf '{targets}' aufgelöst"
                 ),
@@ -338,7 +423,7 @@ fn validate_links(
         } else {
             diagnostics.push(Diagnostic {
                 severity: Severity::Warning,
-                path: Some(entry.path.clone()),
+                path: Some(path.to_path_buf()),
                 message: format!(
                     "Toter Verweis {sigil}'{target_raw}': keine passende Zieldatei oder kein Alias gefunden"
                 ),

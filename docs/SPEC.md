@@ -76,6 +76,23 @@ Das aktive Fachprofil wird in dieser Reihenfolge gesucht:
 - **Sicherer Standard:** Ohne `--copy` oder `--move` arbeitet der Befehl schreibfrei (Plan-Modus) und verändert keine Dateien. Bestehende Zieldateien werden niemals überschrieben. Ist ein Profil aktiv und das Suffix nicht in `allowed_suffixes`, wird eine Warnung auf `stderr` ausgegeben (Pragmatismus vor Strenge).
 - **Ausgabeformate:** `text` (Standard: YAML-Schnipsel auf `stdout`, Zielpfad/Hinweise auf `stderr`) oder `json` (vollständiger `AddImagePlan` auf `stdout` für Skripte und grafische Apps).
 
+### Nebenformate: Listen (`.taxo.list`) und Inventare (`.taxo.inv`)
+Neben einzelnen Stammdateien (`.taxo`) unterstützt der Core-Standard zwei generische, profilunabhängige Nebenformate mit gemeinsamer, schlanker Zeilen-Grammatik:
+- **Dateiendungen:** `<basis_ext>.list` (Standard `.taxo.list`) für kuratierte Listen, Checklisten, Exkursionen oder Abläufe sowie `<basis_ext>.inv` (Standard `.taxo.inv`) für konkrete Bestände, Vorräte, Herbarbelege oder Ausleihposten.
+- **Aufbau:** Optionales YAML-Frontmatter (`---`), optionale Abschnitte (`== Abschnittsname ==`), Kommentare (`--`, `[- ... -]`), freie Abschnittsnotizen (`> Text`) sowie Posten-Zeilen (`- ...`).
+- **Posten-Zeile:**
+  ```text
+  - [optional: [ ] oder [x]] [optional: [ID]] [optional: <Zahl>x] <Text & Sigils (@ ~ # &)>
+    [optional eingerückt: > Notiz zum Posten oder weitere Sigils/Text]
+  ```
+  - Checkbox (`[ ]` = offen, `[x]`/`[X]` = erledigt/zurückgegeben/geprüft), Inventar-ID (`[INV-001]`) und Stückzahl (`2x`, `0x`, `1.5x` oder `1,5x`) sind jeweils optional und frei kombinierbar.
+  - Eingerückte Folgezeilen (mindestens zwei Leerzeichen oder Tab) gehören zum unmittelbar vorangehenden Posten; eingerückte `>`-Zeilen hängen als Notizen direkt am Posten.
+  - Alle vier Inline-Sigils (`@`, `~`, `#`, `&`) gelten unverändert innerhalb von Posten und Notizen.
+- **CLI-Verhalten:**
+  - `taxo parse <datei.taxo.list | datei.taxo.inv>` erkennt das Nebenformat automatisch an der Doppelendung und exportiert nach `json` (`kind: "list" | "inventory"`, `meta`, `sections` mit `items` und `notes`), `csv`, `tsv` oder `md`.
+  - `taxo parse <ordner>` scannt weiterhin ausschließlich Stammdateien (`.taxo`), damit Stammdaten und Listen/Inventare sauber getrennt bleiben.
+  - `taxo check <ordner>` prüft zusätzlich alle `.taxo.list`- und `.taxo.inv`-Dateien im Ordner auf Syntax, tote `@`/`&`-Verweise (inkl. Synonym-Fallback gegen die Stammdateien) sowie doppelte `[ID]`s innerhalb derselben `.taxo.inv`-Datei.
+
 ---
 
 ## 2. Fachprofil: TaxoLang Biologie (v0.1.1)

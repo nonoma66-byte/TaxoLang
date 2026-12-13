@@ -74,8 +74,8 @@ Sie wächst im #Biotop{EUNIS:G1.22} mit den Zeigerwerten #Ellenberg{L7 T6 K3 F5 
 
 TaxoLang folgt dem Spec-Driven-Development-Prinzip und besteht aus einem schlanken, generischen Rust-Kern (später auch via `PyO3` in Python-Apps wie SchreibmaschinePY nutzbar) sowie der schreibfreien Referenz-CLI `taxo`:
 
-* **`taxo parse <pfad> [--format json|csv|tsv|md] [--profile <pfad>]`** – Parst eine Einzeldatei oder einen kompletten Sammlungsordner (rekursiv) und gibt das Ergebnis auf `stdout` aus.
-* **`taxo check <ordner> [--strict] [--profile <pfad>]`** – Prüft Syntax, Profil-Pflichtfelder, tote `@`/`&`-Verweise, Synonyme, Zirkelbezüge und Bildmetadaten.
+* **`taxo parse <pfad> [--format json|csv|tsv|md] [--profile <pfad>]`** – Parst eine Einzeldatei (`.taxo` sowie Nebenformate `.taxo.list` und `.taxo.inv`) oder einen kompletten Sammlungsordner (rekursiv) und gibt das Ergebnis auf `stdout` aus.
+* **`taxo check <ordner> [--strict] [--profile <pfad>]`** – Prüft Syntax, Profil-Pflichtfelder, tote `@`/`&`-Verweise (auch aus `.taxo.list` & `.taxo.inv`), Synonyme, Zirkelbezüge, doppelte Inventar-IDs und Bildmetadaten.
 * **`taxo tree <ordner> [--format ascii|json|mermaid] [--profile <pfad>]`** – Baut den taxonomischen Stammbaum bzw. Graph über `parent:`/`parents:` als ASCII-Baum, redundanzfreies Graph-JSON oder Mermaid-Flowchart auf.
 * **`taxo new "<Name>"`** – Generiert ein sauberes `.taxo`-Grundgerüst auf `stdout` (inkl. vorgeschlagenem Dateinamen auf `stderr`).
 * **`taxo init [--list] [<profil>] [-o <pfad>] [--force]`** – Listet alle eingebetteten Standardprofile auf, gibt eines auf `stdout` aus oder schreibt es gezielt als `.profile.toml` (ohne bestehende Dateien stillschweigend zu überschreiben).

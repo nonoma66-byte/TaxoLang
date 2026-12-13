@@ -9,6 +9,7 @@ use taxo::export::{
     collection_to_tsv, generate_new_template, normalize_relative_path, sanitize_filename, to_csv,
     to_markdown, to_tsv,
 };
+use taxo::list::{ListKind, list_to_csv, list_to_markdown, list_to_tsv, parse_list_document};
 use taxo::media::{MediaMetadata, execute_add_image, find_media_for_document, plan_add_image};
 use taxo::profile::{
     Profile, ResolvedProfile, builtin_profiles, find_builtin_profile, resolve_profile,
@@ -250,13 +251,30 @@ fn parse_path(
     }
 }
 
-/// Liest eine Datei ein, parst sie als TaxoLang-Dokument (inkl. Medien im selben
-/// Ordner und optionalem `"unknown"`-Fallback aus dem Profil) und formatiert die Ausgabe.
+/// Liest eine Datei ein, parst sie als TaxoLang-Dokument (oder Nebenformat `.taxo.list` /
+/// `.taxo.inv`) und formatiert die Ausgabe.
 fn parse_file(
     path: &Path,
     format: OutputFormat,
     explicit_profile: Option<&Path>,
 ) -> Result<(String, Vec<String>), String> {
+    let custom_base_ext = match explicit_profile {
+        Some(prof_path) => {
+            let prof = Profile::from_file(prof_path).map_err(|err| err.to_string())?;
+            Some(prof.file_extension)
+        }
+        None => None,
+    };
+
+    let detected_list_kind = custom_base_ext
+        .as_deref()
+        .and_then(|base| ListKind::from_path_with_base_extension(path, base))
+        .or_else(|| ListKind::from_path(path));
+
+    if let Some(kind) = detected_list_kind {
+        return parse_list_file(path, kind, format);
+    }
+
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
@@ -282,6 +300,37 @@ fn parse_file(
     };
 
     Ok((rendered, warnings))
+}
+
+/// Parst eine `.taxo.list`- oder `.taxo.inv`-Einzeldatei im gewünschten Ausgabeformat.
+fn parse_list_file(
+    path: &Path,
+    kind: ListKind,
+    format: OutputFormat,
+) -> Result<(String, Vec<String>), String> {
+    let content = fs::read_to_string(path).map_err(|err| {
+        format!(
+            "Datei '{}' konnte nicht gelesen werden: {err}",
+            path.display()
+        )
+    })?;
+
+    let document = parse_list_document(&content, kind).map_err(|err| {
+        format!(
+            "Datei '{}' konnte nicht geparst werden: {err}",
+            path.display()
+        )
+    })?;
+
+    let rendered = match format {
+        OutputFormat::Json => serde_json::to_string_pretty(&document)
+            .map_err(|err| format!("JSON-Serialisierung fehlgeschlagen: {err}"))?,
+        OutputFormat::Csv => list_to_csv(&document),
+        OutputFormat::Tsv => list_to_tsv(&document),
+        OutputFormat::Md => list_to_markdown(&document),
+    };
+
+    Ok((rendered, Vec::new()))
 }
 
 /// Scannt einen Ordner rekursiv, parst alle passenden Dateien und gibt sie

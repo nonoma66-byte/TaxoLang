@@ -8,6 +8,7 @@ pub mod ast;
 pub mod check;
 pub mod export;
 pub mod frontmatter;
+pub mod list;
 pub mod media;
 pub mod parser;
 pub mod profile;

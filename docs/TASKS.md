@@ -35,7 +35,7 @@ Jeder Task ist ein kleiner, eigenständig testbarer vertikaler Schnitt. Der näc
 
 ### Phase 5: Schreib-Helfer & Nebenformate
 - [x] **T5.1:** `add-image`-Kernlogik (Dateiname normalisieren, nächste freie Suffix-Nummer ermitteln, YAML-Schnipsel erzeugen) + CLI-Unterbefehl `taxo add-image` (wiederverwendbar per CLI und später `PyO3`).
-- [ ] **T5.2:** Nebenformate `.taxo.list` und `.taxo.inv` – zuerst in `docs/SPEC.md` definieren, dann generischen Parser und Tests ergänzen.
+- [x] **T5.2:** Nebenformate `.taxo.list` und `.taxo.inv` – zuerst in `docs/SPEC.md` definieren, dann generischen Parser und Tests ergänzen.
 
 ### Phase 6: Python-Anbindung (für SchreibmaschinePY & Kochmaschine)
 - [ ] **T6.1:** Crate-/Modul-Schnitt prüfen und `PyO3`/`maturin`-Bindings für die Kern-API (`parse`, `tree`, `check`, `add_image`) bereitstellen (inkl. Wheel-Build-Vorbereitung).

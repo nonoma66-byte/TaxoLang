@@ -60,7 +60,7 @@ pub fn parse_body(body: &str) -> Result<Vec<Section>, ParseError> {
 /// Entfernt mehrzeilige Blockkommentare (`[- ... -]`).
 ///
 /// Ein mit Backslash geschütztes `\[-` wird nicht als Kommentarstart behandelt.
-fn strip_block_comments(input: &str) -> Result<String, ParseError> {
+pub(crate) fn strip_block_comments(input: &str) -> Result<String, ParseError> {
     let mut output = String::with_capacity(input.len());
     let mut i = 0;
 
@@ -96,7 +96,7 @@ fn strip_block_comments(input: &str) -> Result<String, ParseError> {
 /// Entfernt einzeilige Kommentare (`-- ...`) am Zeilenanfang oder nach Whitespace.
 ///
 /// Innerhalb von `{...}` oder bei Escaping (`\--`) bleibt `--` erhalten.
-fn strip_line_comment(line: &str) -> &str {
+pub(crate) fn strip_line_comment(line: &str) -> &str {
     if line.trim_start().starts_with("--") {
         return "";
     }
@@ -139,7 +139,7 @@ fn strip_line_comment(line: &str) -> &str {
 }
 
 /// Erkennt Abschnittsüberschriften im Format `== Abschnittsname ==`.
-fn parse_section_heading(trimmed_line: &str) -> Option<&str> {
+pub(crate) fn parse_section_heading(trimmed_line: &str) -> Option<&str> {
     let inner = trimmed_line.strip_prefix("==")?.strip_suffix("==")?.trim();
     if inner.is_empty() {
         return None;
